@@ -176,16 +176,16 @@ std::array<double, 2> B_c_eta_c(double q2, double m_from, double m_to) {
 
 // --- vector daughters
 
-// Melikhov, Stech, hep-ph/0001113, eqs. (fit1) and (fit3): f(q^2) = f(0) / ((1 - q^2/M^2) [1 - sigma_1 q^2/M_V^2 +
-// sigma_2 q^4/M_V^4]), with the pole factor only for V (M = M_V) and A_0 (M = M_P); xi here is their sigma_2. Tables 14
-// and 15 of 1805.08567 have a minus sign in front of sigma_2.
+// Melikhov, Stech, hep-ph/0001113, eqs. (9) and (10): f(q^2) = f(0) / ((1 - q^2/M^2) [1 - sigma_1 q^2/M^2 +
+// sigma_2 q^4/M^4]) for V (M = M_V) and A_0 (M = M_P), f(0) / [1 - sigma_1 q^2/M_V^2 + sigma_2 q^4/M_V^4] for A_1 and
+// A_2; xi here is their sigma_2. Tables 14 and 15 of 1805.08567 have a minus sign in front of sigma_2.
 struct MelikhovStech {
     double fV, fA0, fA1, fA2, sigmaV, sigmaA0, sigmaA1, sigmaA2, xiV, xiA0, xiA1, xiA2, MP, MV;
     std::array<double, 4> operator()(double q2) const {
         auto ratioP = q2 / sqr(MP);
         auto ratioV = q2 / sqr(MV);
         return {fV / (1. - ratioV) / (1. - sigmaV * ratioV + xiV * sqr(ratioV)),
-                fA0 / (1. - ratioP) / (1. - sigmaA0 * ratioV + xiA0 * sqr(ratioV)),
+                fA0 / (1. - ratioP) / (1. - sigmaA0 * ratioP + xiA0 * sqr(ratioP)),
                 fA1 / (1. - sigmaA1 * ratioV + xiA1 * sqr(ratioV)),
                 fA2 / (1. - sigmaA2 * ratioV + xiA2 * sqr(ratioV))};
     }
