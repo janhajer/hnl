@@ -55,6 +55,8 @@ std::pair<quark, quark> quarks(int id) {
         case 433 : return {quark::charm, quark::strange};
         case 443 : return {quark::charm, quark::charm};
         case 333 : return {quark::strange, quark::strange};
+        case 513 : return {quark::down, quark::bottom};
+        case 533 : return {quark::bottom, quark::strange};
         default : print("meson ", id, " not known", "quarks");
     }
     return {quark::top, quark::top};
@@ -80,6 +82,8 @@ bool MesonResonance::can_two_body() {
 
 bool MesonResonance::can_three_body(int meson) {
     if (meson == 443 || meson == 441) return idRes == 541;
+    if (meson == 511 || meson == 513 || meson == 531 || meson == 533) return idRes == 541; // B_c -> B(*)0, B_s(*)0 (c -> d, s)
+    if (idRes == 541) return meson == 421 || meson == 423; // B_c -> D(*)0 (bbar -> ubar)
     if (idRes == meson) return false;
     if (idRes == 443) return false;
     if (idRes == 411 && meson == 213) return false;
@@ -95,7 +99,6 @@ bool MesonResonance::can_three_body(int meson) {
     if (idRes == 321 && meson == 111) return true;
     if (particleDataPtr->chargeType(idRes) == particleDataPtr->chargeType(meson)) return false;
     if (particleDataPtr->m0(idRes) < particleDataPtr->m0(meson)) return false;
-    if (idRes == 541) return false;
     auto qs_1 = quarks(idRes);
     auto qs_2 = quarks(meson);
     return qs_1.first == qs_2.first || qs_1.first == qs_2.second || qs_1.second == qs_2.second || qs_1.second == qs_2.first;
@@ -146,13 +149,14 @@ void MesonResonance::add_two_body() {
 
 void MesonResonance::add_three_body(int meson) {
     if (!can_three_body(meson)) return;
-    // positive mesons decay via W+, e.g. B+ -> anti-D0 l+ N; but D_s+ -> K0 l+ N and K*0 l+ N (d sbar)
-    if (particleDataPtr->hasAnti(meson) && !(idRes == 431 && (meson == 311 || meson == 313))) meson = -meson;
+    // positive mesons decay via W+, e.g. B+ -> anti-D0 l+ N; but D_s+ -> K0 l+ N and K*0 l+ N (d sbar), and B_c+ -> B_s0, B0
+    // (c -> s, d) and D0 (bbar -> ubar) l+ N
+    if (particleDataPtr->hasAnti(meson) && idRes != 541 && !(idRes == 431 && (meson == 311 || meson == 313))) meson = -meson;
     for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, - lepton, meson);
 }
 
 std::vector<int> MesonResonance::mesons() {
-    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443, 331, 223, 333};
+    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443, 331, 223, 333, 511, 513, 531, 533};
 }
 
 bool MesonResonance::allowCalc() {

@@ -96,6 +96,7 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | B_s -> K* | BSZ, table 15 | LCSR and lattice |
 | B_c -> eta_c | Ivanov, Korner, Santorelli, hep-ph/0007169 | quark model; no lattice result |
 | B_c -> J/psi | HPQCD 20, arXiv:2007.06957, table XVI | HPQCD 25 (arXiv:2503.15090) agrees in the total rate |
+| B_c -> B_s(*), B(*)0, D(*)0 | Ivanov, Korner, Santorelli, hep-ph/0007169 (B_s(*): fits of table VIII; others: pole through their f(0) and f(q^2_max)) | quark model; Gamma(B_c -> B_s (B0) l nu) is 0.89 (1.08) times the lattice result of HPQCD, arXiv:2003.00914 |
 | Lambda_b -> Lambda_c | Detmold, Lehner, Meinel, arXiv:1503.01421 | still the latest lattice result |
 
 For vector daughters A_0 is shifted by a constant so that A_0(0) = A_3(0) holds exactly (by at most 2.5 %, for B_s -> K*), see `FormFactors.hh`. The Melikhov-Stech shapes use their sigma_2 with a plus sign, as in their paper (1805.08567 has a minus sign).

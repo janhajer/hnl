@@ -174,6 +174,29 @@ std::array<double, 2> B_c_eta_c(double q2, double m_from, double m_to) {
     return {f_plus, f_plus + q2 / (sqr(m_from) - sqr(m_to)) * f_minus};
 }
 
+// --- B_c -> B_s, B_s*, B, B*, D0, D*0: Ivanov, Korner, Santorelli, hep-ph/0007169, f(0) of tables II and III. B_s, B_s*:
+//     eq. (57) with m_fit and delta of table VIII. B, B*, D0, D*0, for which they publish no fit: f(0) / (1 - q^2/m^2)
+//     through their f(0) and f(q^2_max) (tables II and IV) at q^2_max = (6.40 GeV - m_H)^2, with their m_B_c.
+double IKS_pole(double q2, double f0, double f_max, double m_H) {
+    auto m2 = sqr(6.40 - m_H) / (1. - f0 / f_max);
+    return f0 / (1. - q2 / m2);
+}
+
+std::array<double, 2> B_c_heavy(int id_to, double q2, double m_from, double m_to) {
+    double f_plus = 0., f_minus = 0.;
+    if (id_to == 531) {
+        f_plus = IKS(q2, -0.61, 1.73, -0.09);
+        f_minus = IKS(q2, 1.83, 2.21, 0.07);
+    } else if (id_to == 511) {
+        f_plus = IKS_pole(q2, -0.58, -0.96, 5.2797);
+        f_minus = IKS_pole(q2, 2.14, 2.98, 5.2797);
+    } else { // D0
+        f_plus = IKS_pole(q2, 0.69, 2.20, 1.8648);
+        f_minus = IKS_pole(q2, -0.64, -2.14, 1.8648);
+    }
+    return {f_plus, f_plus + q2 / (sqr(m_from) - sqr(m_to)) * f_minus};
+}
+
 // --- vector daughters
 
 // Melikhov, Stech, hep-ph/0001113, eqs. (9) and (10): f(q^2) = f(0) / ((1 - q^2/M^2) [1 - sigma_1 q^2/M^2 +
@@ -222,6 +245,35 @@ std::array<double, 4> D_s_K_star(double q2) {
 std::array<double, 4> D_s_phi(double q2) {
     static MelikhovStech const ms{1.10, 0.73, 0.64, 0.47, 0.26, 0.10, 0.29, 0.63, 0., 0., 0., 0., 1.969, 2.112};
     return scaled(ms(q2), 0.9492); // sqrt(2.34 % / 2.597 %)
+}
+
+// --- B_c -> B_s*, B*, D*0: Ivanov, Korner, Santorelli as B_c -> B_s, B, D0 above. Their eq. (PV) has A_1, A_2 and V as
+//     here and A_3^IKS / (m_P + m_V) = 2 m_V / q^2 (A_3 - A_0), A_3 = ((m_P + m_V) A_1 - (m_P - m_V) A_2) / (2 m_V). In their
+//     c-quark decays (B_s*, B*) A_1 and V have opposite signs: the V - A sign of an up-type quark decay.
+std::array<double, 4> B_c_heavy_star(int id_to, double q2) {
+    double const m_P = 6.27447;
+    double m_V = 0., A1 = 0., A2 = 0., A3 = 0., V = 0.;
+    if (id_to == 533) {
+        m_V = 5.4154;
+        A1 = IKS(q2, -0.33, 1.86, 0.13);
+        A2 = IKS(q2, 0.40, 3.44, -107.);
+        A3 = IKS(q2, 10.4, 1.73, -0.09);
+        V = IKS(q2, 3.25, 1.76, -0.052);
+    } else if (id_to == 513) {
+        m_V = 5.32471;
+        A1 = IKS_pole(q2, -0.27, -0.42, m_V);
+        A2 = IKS_pole(q2, 0.60, 0.49, m_V);
+        A3 = IKS_pole(q2, 10.8, 18.0, m_V);
+        V = IKS_pole(q2, 3.27, 5.32, m_V);
+    } else { // D*0
+        m_V = 2.00685;
+        A1 = IKS_pole(q2, 0.56, 0.85, m_V);
+        A2 = IKS_pole(q2, 0.64, 1.76, m_V);
+        A3 = IKS_pole(q2, -1.17, -3.69, m_V);
+        V = IKS_pole(q2, 0.98, 3.26, m_V);
+    }
+    auto A0 = ((m_P + m_V) * A1 - (m_P - m_V) * A2) / (2. * m_V) - q2 * A3 / (2. * m_V * (m_P + m_V));
+    return {V, A0, A1, A2};
 }
 
 // --- B -> rho, B_s -> K*: light-cone sum rules of Bharucha, Straub, Zwicky (BSZ, arXiv:1503.05534), eqs. (15)-(16):
@@ -406,6 +458,7 @@ std::array<double, 2> pseudoscalar_form_factors(int id_from, int id_to, double q
     if (is_B(id_from) && is_D(id_to)) return bcl(B_D());
     if (is_B_s(id_from) && is_D_s(id_to)) return bcl(B_s_D_s());
     if (is_B_c(id_from) && id_to == 441) return B_c_eta_c(q2, m_from, m_to);
+    if (is_B_c(id_from) && (id_to == 531 || id_to == 511 || id_to == 421)) return B_c_heavy(id_to, q2, m_from, m_to);
     print("no form factors for", id_from, "->", id_to);
     return {0., 0.};
 }
@@ -423,6 +476,7 @@ std::array<double, 4> fit_vector_form_factors(int id_from, int id_to, double q2)
     if (is_B_s(id_from) && is_D_s_star(id_to)) return B_s_D_s_star()(q2);
     if (is_B_s(id_from) && is_K_star(id_to)) return B_s_K_star()(q2);
     if (is_B_c(id_from) && id_to == 443) return B_c_J_psi()(q2);
+    if (is_B_c(id_from) && (id_to == 533 || id_to == 513 || id_to == 423)) return B_c_heavy_star(id_to, q2);
     print("no form factors for", id_from, "->", id_to);
     return {0., 0., 0., 0.};
 }
