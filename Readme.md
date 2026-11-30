@@ -79,8 +79,12 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | K -> pi | f_+(0) = 0.9698: FLAG 2024 eq. (72); slopes: FlaviaNet, arXiv:1005.2323, table 10 | quadratic f_+, linear f_0; K+ -> pi0 with delta_SU(2) = 0.029 |
 | D -> K | FLAG 2024 table 30 (ETM 17D, HPQCD 21A, FNAL/MILC 22) | lattice only |
 | D -> pi | FNAL/MILC 22, arXiv:2212.12648, table XIII | FLAG 2024 gives no shape (ETM/FNAL tension) |
-| D_s -> eta | LCSR shape of 1805.08567 | normalised to B(D_s -> eta e nu) = 2.27 % (PDG 2025) |
+| D+ -> eta, eta' | D -> pi above times the d dbar content, as B+ -> eta, eta' below | 0.84 and 0.70 times B(D+ -> eta (eta') e nu) = 1.11(7) e-3 (2.0(4) e-4) (PDG 2025) |
+| D_s -> eta, eta' | LCSR, Duplancic, Melic, arXiv:1508.05287 (eta: as in 1805.08567) | normalised to B(D_s -> eta (eta') e nu) = 2.27 % (8.1e-3) (PDG 2025) |
+| D_s -> K | Melikhov, Stech, hep-ph/0001113 | normalised to B(D_s -> K0 e nu) = 2.88e-3 (PDG 2025) |
 | D -> K* | Melikhov, Stech, hep-ph/0001113 | normalised to B(D+ -> K*0 e nu) = 5.40 % (PDG 2025); no lattice result |
+| D -> rho, D+ -> omega | Melikhov, Stech | normalised to B(D+ -> rho0 (omega) e nu) = 1.87e-3 (1.69e-3) (PDG 2025); D0 -> rho- by isospin 1.00 times its measurement |
+| D_s -> K*, phi | Melikhov, Stech | normalised to B(D_s -> K*0 (phi) e nu) = 2.05e-3 (2.34 %) (PDG 2025) |
 | B -> pi | FLAG 2024 table 50 | lattice and B-factory data; \|V_ub\| of the fit 3.61e-3 |
 | B_s -> K | FLAG 2024 table 40 | lattice only |
 | B -> D | FLAG 2024 table 52 | lattice and data; \|V_cb\| of the fit 40.0e-3 |
@@ -94,7 +98,7 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | B_c -> J/psi | HPQCD 20, arXiv:2007.06957, table XVI | HPQCD 25 (arXiv:2503.15090) agrees in the total rate |
 | Lambda_b -> Lambda_c | Detmold, Lehner, Meinel, arXiv:1503.01421 | still the latest lattice result |
 
-For vector daughters A_0 is shifted by a constant so that A_0(0) = A_3(0) holds exactly (by at most 2.5 %, for B_s -> K*), see `FormFactors.hh`.
+For vector daughters A_0 is shifted by a constant so that A_0(0) = A_3(0) holds exactly (by at most 2.5 %, for B_s -> K*), see `FormFactors.hh`. The Melikhov-Stech shapes use their sigma_2 with a plus sign, as in their paper (1805.08567 has a minus sign).
 
 Decay constants (`decay_constant()` in `ResonanceWidths.cpp`, conventions of 1805.08567):
 

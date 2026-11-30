@@ -93,11 +93,34 @@ BCL const& D_pi() {
 
 // --- D_s -> eta: light-cone sum rule shape of 1805.08567 (table 13: f_+(0) = 0.495, alpha = 0.198, pole m_D_s*,
 //     f_0 = f_+(0)), normalised to B(D_s+ -> eta e+ nu) = 2.27(6) % (PDG 2025) with tau_D_s and |V_cs| of PDG 2025.
-std::array<double, 2> D_s_eta(double q2) {
-    auto const norm = 0.9716; // sqrt(2.27 % / 2.405 %), the latter from this shape
-    auto f_0 = 0.495 * norm;
+//     D_s -> eta': the same light-cone sum rules (Duplancic, Melic, arXiv:1508.05287, eq. (5.4) and section 6:
+//     f_+(0) = 0.557, alpha = 0.20), normalised to B(D_s+ -> eta' e+ nu) = 8.1(4) e-3 (PDG 2025).
+std::array<double, 2> D_s_eta(int id_to, double q2) {
+    auto const norm = id_to == 221 ? 0.9716 : 1.0086; // sqrt(PDG / this shape): 2.27 % / 2.405 %, 8.1e-3 / 7.962e-3
+    auto f_0 = (id_to == 221 ? 0.495 : 0.557) * norm;
+    auto alpha = id_to == 221 ? 0.198 : 0.20;
     auto q_r = q2 / sqr(2.112);
-    return {f_0 / (1. - q_r) / (1. - 0.198 * q_r), f_0};
+    return {f_0 / (1. - q_r) / (1. - alpha * q_r), f_0};
+}
+
+// u ubar or d dbar content of the eta and eta': cos phi / sqrt(2) and sin phi / sqrt(2) in the quark-flavour basis,
+// phi = 39.3(1.0) deg (Feldmann, Kroll, Stech, hep-ph/9802409, their average)
+double light_content(int id_to) {
+    auto const phi = 39.3 * M_PI / 180.;
+    return (id_to == 221 ? std::cos(phi) : std::sin(phi)) / M_SQRT2;
+}
+
+// --- D+ -> eta, eta': D -> pi for the d dbar component, as B+ -> eta, eta' below
+std::array<double, 2> D_eta(int id_to, double q2) {
+    return {light_content(id_to) * D_pi().f_plus(q2), light_content(id_to) * D_pi().f_0(q2)};
+}
+
+// --- D_s -> K: Melikhov, Stech, hep-ph/0001113 (D_s -> K, K* table: F_+ with the pole and F_0 without, M_V = m_D* =
+//     2.01 GeV), normalised to B(D_s+ -> K0 e+ nu) = 2.88(26) e-3 (PDG 2025)
+std::array<double, 2> D_s_K(double q2) {
+    auto const norm = 0.9430; // sqrt(2.88e-3 / 3.238e-3), the latter from this shape
+    auto r = q2 / sqr(2.010);
+    return {norm * 0.72 / (1. - r) / (1. - 0.20 * r), norm * 0.72 / (1. - 0.41 * r + 0.70 * sqr(r))};
 }
 
 // --- B -> pi: FLAG 2024 fit to lattice (FNAL/MILC 15, RBC/UKQCD 15, JLQCD 22) and BaBar and Belle data, table 50
@@ -112,9 +135,7 @@ BCL const& B_pi() {
 //     eta' in the quark-flavour basis, phi = 39.3(1.0) deg (Feldmann, Kroll, Stech, hep-ph/9802409, their average). The
 //     clebsch_gordan_2 of the width is 1 for them; a gluonic contribution to B -> eta' is neglected.
 std::array<double, 2> B_eta(int id_to, double q2) {
-    auto const phi = 39.3 * M_PI / 180.;
-    auto content = (id_to == 221 ? std::cos(phi) : std::sin(phi)) / M_SQRT2;
-    return {content * B_pi().f_plus(q2), content * B_pi().f_0(q2)};
+    return {light_content(id_to) * B_pi().f_plus(q2), light_content(id_to) * B_pi().f_0(q2)};
 }
 
 // --- B_s -> K: FLAG 2024 lattice average, table 40 and appendix B.3.3 (N+ = N0 = 4; the cut starts at B pi)
@@ -155,28 +176,52 @@ std::array<double, 2> B_c_eta_c(double q2, double m_from, double m_to) {
 
 // --- vector daughters
 
-// Melikhov, Stech, hep-ph/0001113, table 3 (as in table 14 of 1805.08567): f(0), sigma, xi and the poles M_P, M_V
+// Melikhov, Stech, hep-ph/0001113, eqs. (fit1) and (fit3): f(q^2) = f(0) / ((1 - q^2/M^2) [1 - sigma_1 q^2/M_V^2 +
+// sigma_2 q^4/M_V^4]), with the pole factor only for V (M = M_V) and A_0 (M = M_P); xi here is their sigma_2. Tables 14
+// and 15 of 1805.08567 have a minus sign in front of sigma_2.
 struct MelikhovStech {
     double fV, fA0, fA1, fA2, sigmaV, sigmaA0, sigmaA1, sigmaA2, xiV, xiA0, xiA1, xiA2, MP, MV;
     std::array<double, 4> operator()(double q2) const {
         auto ratioP = q2 / sqr(MP);
         auto ratioV = q2 / sqr(MV);
-        return {fV / (1. - ratioV) / (1. - sigmaV * ratioV - xiV * sqr(ratioV)),
-                fA0 / (1. - ratioP) / (1. - sigmaA0 * ratioV - xiA0 * sqr(ratioV)),
-                fA1 / (1. - sigmaA1 * ratioV - xiA1 * sqr(ratioV)),
-                fA2 / (1. - sigmaA2 * ratioV - xiA2 * sqr(ratioV))};
+        return {fV / (1. - ratioV) / (1. - sigmaV * ratioV + xiV * sqr(ratioV)),
+                fA0 / (1. - ratioP) / (1. - sigmaA0 * ratioV + xiA0 * sqr(ratioV)),
+                fA1 / (1. - sigmaA1 * ratioV + xiA1 * sqr(ratioV)),
+                fA2 / (1. - sigmaA2 * ratioV + xiA2 * sqr(ratioV))};
     }
 };
+
+std::array<double, 4> scaled(std::array<double, 4> ff, double norm) {
+    for (auto& f : ff) f *= norm;
+    return ff;
+}
 
 // --- D -> K*: Melikhov-Stech shape, normalised to B(D+ -> anti-K*0 e+ nu) = 5.40(10) % (PDG 2025) with tau_D+ and
 //     |V_cs| of PDG 2025. There is no lattice calculation; the shape agrees with the measured ratios
 //     r_V = V(0)/A_1(0) = 1.49 and r_2 = A_2(0)/A_1(0) = 0.80 (average in table 5 of BESIII, arXiv:2408.04422) to 5 %.
 std::array<double, 4> D_K_star(double q2) {
-    auto const norm = 0.9417; // sqrt(5.40 % / 6.089 %), the latter from this shape
+    auto const norm = 0.9466; // sqrt(5.40 % / 6.027 %), the latter from this shape
     static MelikhovStech const ms{1.03, 0.76, 0.66, 0.49, 0.27, 0.17, 0.30, 0.67, 0., 0., 0.20, 0.16, 1.969, 2.112};
-    auto ff = ms(q2);
-    for (auto& f : ff) f *= norm;
-    return ff;
+    return scaled(ms(q2), norm);
+}
+
+// --- D -> rho, omega, D_s -> K*, phi: Melikhov-Stech shapes (their D -> rho, D_s -> K* and D_s -> phi tables; poles m_D,
+//     m_D* for c -> d and m_D_s, m_D_s* for c -> s), normalised to B(D+ -> rho0 e+ nu) = 1.87(6) e-3, B(D+ -> omega e+ nu)
+//     = 1.69(11) e-3, B(D_s+ -> K*0 e+ nu) = 2.05(20) e-3 and B(D_s+ -> phi e+ nu) = 2.34(12) % (PDG 2025). D0 -> rho- then
+//     follows by isospin; the omega uses the rho shape.
+std::array<double, 4> D_rho(int id_to, double q2) {
+    static MelikhovStech const ms{0.90, 0.66, 0.59, 0.49, 0.46, 0.36, 0.50, 0.89, 0., 0., 0., 0., 1.870, 2.010};
+    return scaled(ms(q2), id_to == 223 ? 0.8883 : 0.9210); // sqrt(1.69e-3 / 2.142e-3), sqrt(1.87e-3 / 2.204e-3)
+}
+
+std::array<double, 4> D_s_K_star(double q2) {
+    static MelikhovStech const ms{1.04, 0.67, 0.57, 0.42, 0.24, 0.20, 0.29, 0.58, 0., 0., 0.42, 0., 1.870, 2.010};
+    return scaled(ms(q2), 1.0432); // sqrt(2.05e-3 / 1.884e-3)
+}
+
+std::array<double, 4> D_s_phi(double q2) {
+    static MelikhovStech const ms{1.10, 0.73, 0.64, 0.47, 0.26, 0.10, 0.29, 0.63, 0., 0., 0., 0., 1.969, 2.112};
+    return scaled(ms(q2), 0.9492); // sqrt(2.34 % / 2.597 %)
 }
 
 // --- B -> rho, B_s -> K*: light-cone sum rules of Bharucha, Straub, Zwicky (BSZ, arXiv:1503.05534), eqs. (15)-(16):
@@ -352,7 +397,9 @@ std::array<double, 2> pseudoscalar_form_factors(int id_from, int id_to, double q
     if (is_K(id_from) && is_pi(id_to)) return K_pi(id_from, q2);
     if (is_D(id_from) && is_K(id_to)) return bcl(D_K());
     if (is_D(id_from) && is_pi(id_to)) return bcl(D_pi());
-    if (is_D_s(id_from) && is_eta(id_to)) return D_s_eta(q2);
+    if (is_D_s(id_from) && is_eta(id_to)) return D_s_eta(id_to, q2);
+    if (id_from == 411 && is_eta(id_to)) return D_eta(id_to, q2);
+    if (is_D_s(id_from) && is_K(id_to)) return D_s_K(q2);
     if (is_B(id_from) && is_pi(id_to)) return bcl(B_pi());
     if (id_from == 521 && is_eta(id_to)) return B_eta(id_to, q2);
     if (is_B_s(id_from) && is_K(id_to)) return bcl(B_s_K());
@@ -367,6 +414,9 @@ namespace {
 
 std::array<double, 4> fit_vector_form_factors(int id_from, int id_to, double q2) {
     if (is_D(id_from) && is_K_star(id_to)) return D_K_star(q2);
+    if (is_D(id_from) && (is_rho(id_to) || id_to == 223)) return D_rho(id_to, q2);
+    if (is_D_s(id_from) && is_K_star(id_to)) return D_s_K_star(q2);
+    if (is_D_s(id_from) && id_to == 333) return D_s_phi(q2);
     if (is_B(id_from) && is_D_star(id_to)) return B_D_star()(q2);
     if (is_B(id_from) && is_rho(id_to)) return B_rho()(q2);
     if (id_from == 521 && id_to == 223) return B_omega()(q2);

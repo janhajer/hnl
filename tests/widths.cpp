@@ -146,9 +146,20 @@ TEST_CASE("K and D semileptonic decays reproduce the measured branching ratios",
     CHECK_THAT(branching_ratio(hnl_width(321, 111, 11, 1, 2)), WithinRel(0.0507, 3e-2));
     CHECK_THAT(branching_ratio(hnl_width(421, 321, 11, 2, 2)), WithinRel(0.03538, 2e-2));
     CHECK_THAT(branching_ratio(hnl_width(421, 211, 11, 2, 1)), WithinRel(2.91e-3, 3e-2));
-    // normalised to these two
+    // normalised to these
     CHECK_THAT(branching_ratio(hnl_width(411, 313, 11, 2, 2)), WithinRel(0.0540, 1e-2));
     CHECK_THAT(branching_ratio(hnl_width(431, 221, 11, 2, 2)), WithinRel(0.0227, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(431, 331, 11, 2, 2)), WithinRel(8.1e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(431, 333, 11, 2, 2)), WithinRel(0.0234, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(431, 311, 11, 2, 1)), WithinRel(2.88e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(431, 313, 11, 2, 1)), WithinRel(2.05e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(411, 113, 11, 2, 1)), WithinRel(1.87e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(411, 223, 11, 2, 1)), WithinRel(1.69e-3, 1e-2));
+    // D0 -> rho- by isospin from D+ -> rho0 (PDG 2025: 1.46(8) e-3); D+ -> eta, eta' from D -> pi and the d dbar content
+    // (code / PDG 2025 = 0.84 and 0.70, measured 1.11(7) e-3 and 2.0(4) e-4)
+    CHECK_THAT(branching_ratio(hnl_width(421, 213, 11, 2, 1)), WithinRel(1.46e-3, 3e-2));
+    CHECK_THAT(branching_ratio(hnl_width(411, 221, 11, 2, 1)), WithinRel(1.11e-3, 0.2));
+    CHECK_THAT(branching_ratio(hnl_width(411, 331, 11, 2, 1)), WithinRel(2.0e-4, 0.35));
 }
 
 TEST_CASE("B semileptonic decays reproduce the measured branching ratios with the |V| of their fits", "[widths]") {
