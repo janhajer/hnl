@@ -1,3 +1,5 @@
 build/
 incoming/
 literature/
+.kdev4/
+*.kdev4
