@@ -2,7 +2,7 @@
 // b-mesons <m_N [GeV]> <|U|^2> <events> <mode> [seed] [flavour: e, mu (default), tau: the neutrino the HNL mixes with; or
 // ratios |U_e|^2:|U_mu|^2:|U_tau|^2, e.g. 0:1:1, for an HNL mixing with several, |U|^2 being the sum]
 // Writes b-mesons-<m_N>.csv, one line per HNL from a B meson or tau: weight [pb], parent, HNL four-momentum [GeV], production and decay vertex [mm],
-// parent four-momentum [GeV].
+// parent four-momentum [GeV], and the data weight of the parent (DataWeights.hh; multiply to normalise to measured cross sections).
 // mode 0: SM branching ratios, the weight is the cross section per event.
 // mode 1: all B mesons decay into HNLs, each HNL is weighted with the branching ratio of its parent;
 //         fine for HNL distributions, but the other B of the event does not decay as in the SM.
@@ -22,6 +22,7 @@
 #include "Pythia8/Pythia.h"
 
 #include "BaryonDecays.hh"
+#include "DataWeights.hh"
 #include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "TauResonance.hh"
@@ -98,7 +99,7 @@ int main(int argc, char** argv) {
     }
 
     std::ofstream file("b-mesons-" + arguments.at(0) + ".csv");
-    file << "weight_pb,parent,E,px,py,pz,x,y,z,t,x_dec,y_dec,z_dec,t_dec,parent_E,parent_px,parent_py,parent_pz\n";
+    file << "weight_pb,parent,E,px,py,pz,x,y,z,t,x_dec,y_dec,z_dec,t_dec,parent_E,parent_px,parent_py,parent_pz,data_weight\n";
     for (int event = 0; event < events; ++event) {
         if (!pythia.next()) continue;
         double sum = 0.;
@@ -133,7 +134,7 @@ int main(int argc, char** argv) {
             auto const& v = particle.vProd();
             auto const& d = particle.vDec();
             auto const& q = pythia.event[particle.mother1()].p();
-            file << weight << ',' << parent << ',' << p.e() << ',' << p.px() << ',' << p.py() << ',' << p.pz() << ',' << v.px() << ',' << v.py() << ',' << v.pz() << ',' << v.e() << ',' << d.px() << ',' << d.py() << ',' << d.pz() << ',' << d.e() << ',' << q.e() << ',' << q.px() << ',' << q.py() << ',' << q.pz() << '\n';
+            file << weight << ',' << parent << ',' << p.e() << ',' << p.px() << ',' << p.py() << ',' << p.pz() << ',' << v.px() << ',' << v.py() << ',' << v.pz() << ',' << v.e() << ',' << d.px() << ',' << d.py() << ',' << d.pz() << ',' << d.e() << ',' << q.e() << ',' << q.px() << ',' << q.py() << ',' << q.pz() << ',' << hnl::data_weight(pythia.event, particle.mother1()) << '\n';
         }
         decays->forced = 0;
     }
