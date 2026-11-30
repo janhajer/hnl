@@ -54,6 +54,7 @@ std::pair<quark, quark> quarks(int id) {
         case 423 : return {quark::charm, quark::up};
         case 433 : return {quark::charm, quark::strange};
         case 443 : return {quark::charm, quark::charm};
+        case 333 : return {quark::strange, quark::strange};
         default : print("meson ", id, " not known", "quarks");
     }
     return {quark::top, quark::top};
@@ -82,15 +83,14 @@ bool MesonResonance::can_three_body(int meson) {
     if (idRes == meson) return false;
     if (idRes == 443) return false;
     if (idRes == 411 && meson == 213) return false;
-    if (idRes == 431 && meson == 313) return false;
     if (idRes == 431 && meson == 323) return false;
-    if (idRes == 431 && meson == 311) return false;
     if (idRes == 431 && meson == 421) return false;
-    if (meson == 221) return idRes == 431 || idRes == 521; // D_s -> eta (s sbar), B+ -> eta (u ubar)
-    if (meson == 331 || meson == 223) return idRes == 521; // B+ -> eta', omega (u ubar)
+    if (meson == 221 || meson == 331) return idRes == 411 || idRes == 431 || idRes == 521; // d dbar, s sbar, u ubar content
+    if (meson == 223) return idRes == 411 || idRes == 521; // D+, B+ -> omega
+    if (meson == 333) return idRes == 431; // D_s -> phi
+    if (idRes == 411 && meson == 113) return true; // D+ -> rho0 (d dbar)
     if (idRes == 511 && meson == 313) return false;
     if (idRes == 521 && meson == 323) return false;
-    if (idRes == 421 && meson == 213) return false;
     if (idRes == 521 && meson == 111) return true;
     if (idRes == 321 && meson == 111) return true;
     if (particleDataPtr->chargeType(idRes) == particleDataPtr->chargeType(meson)) return false;
@@ -144,12 +144,13 @@ void MesonResonance::add_two_body() {
 
 void MesonResonance::add_three_body(int meson) {
     if (!can_three_body(meson)) return;
-    if (particleDataPtr->hasAnti(meson)) meson = -meson; // positive mesons decay via W+, e.g. B+ -> anti-D0 l+ N
+    // positive mesons decay via W+, e.g. B+ -> anti-D0 l+ N; but D_s+ -> K0 l+ N and K*0 l+ N (d sbar)
+    if (particleDataPtr->hasAnti(meson) && !(idRes == 431 && (meson == 311 || meson == 313))) meson = -meson;
     for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, - lepton, meson);
 }
 
 std::vector<int> MesonResonance::mesons() {
-    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443, 331, 223};
+    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443, 331, 223, 333};
 }
 
 bool MesonResonance::allowCalc() {
@@ -301,7 +302,8 @@ int down_idx(int down) {
 }
 
 double MesonResonance::CKM2(int id_1, int id_2) {
-    if (id_1 == 431 && id_2 == 221) return coupSMPtr->V2CKMgen(2, 2); // c -> s; the s sbar content of the eta is in its form factor
+    if (id_1 == 431 && (id_2 == 221 || id_2 == 331)) return coupSMPtr->V2CKMgen(2, 2); // c -> s; the s sbar content is in the form factor
+    if (id_1 == 411 && (id_2 == 221 || id_2 == 331 || id_2 == 223)) return coupSMPtr->V2CKMgen(2, 1); // c -> d
     if (id_1 == 521 && (id_2 == 221 || id_2 == 331 || id_2 == 223)) return coupSMPtr->V2CKMgen(1, 3); // b -> u
     auto pair_1 = quarks(id_1);
     auto pair_2 = quarks(id_2);
