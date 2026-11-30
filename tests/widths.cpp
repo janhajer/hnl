@@ -10,6 +10,7 @@
 
 #include "BaryonDecays.hh"
 #include "FormFactors.hh"
+#include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "pythia.hh"
 
@@ -201,5 +202,30 @@ TEST_CASE("B -> D(*) l N approaches its zero-recoil limit at the kinematic end p
         CHECK(std::abs(coarse) < 2 * 0.01);
         CHECK(std::abs(fine) < 2 * 0.005);
         CHECK_THAT(2 * fine - coarse, WithinAbs(0., 1e-3));
+    }
+}
+
+TEST_CASE("V - A in P -> V l N: the lepton is harder than a light HNL in b decays, softer in c decays", "[decays]") {
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_pythia_init_quiet(pythia);
+    pythia.readString("ProcessLevel:all = off");
+    pythia.readString("Print:quiet = on");
+    pythia.init();
+    struct Case {
+        int from, to;
+        bool lepton_harder;
+    };
+    for (auto c : {Case{411, -313, false}, Case{421, -323, false}, Case{431, 333, false}, Case{431, 313, false}, Case{411, 113, false},
+                   Case{411, 223, false}, Case{421, -213, false}, Case{521, -423, true}, Case{511, -413, true}}) {
+        hnl::MesonDecays decays(pythia, {c.from});
+        double m = pythia.particleData.m0(c.from), m_V = pythia.particleData.m0(std::abs(c.to)), E_l = 0., E_N = 0.;
+        Pythia8::Vec4 p_to, k_l, k_N;
+        for (int i = 0; i < 20000; ++i) {
+            decays.three_body(c.from, c.to, m, m_V, 0.000511, 0.001, p_to, k_l, k_N);
+            E_l += k_l.e();
+            E_N += k_N.e();
+        }
+        INFO(c.from << " -> " << c.to << ": <E_l> " << E_l / 20000 << ", <E_N> " << E_N / 20000);
+        CHECK((E_l > E_N) == c.lepton_harder);
     }
 }

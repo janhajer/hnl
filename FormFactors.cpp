@@ -438,6 +438,11 @@ double A_0_shift(int id_from, int id_to, double m_from, double m_to) {
 std::array<double, 4> vector_form_factors(int id_from, int id_to, double q2, double m_from, double m_to) {
     auto ff = fit_vector_form_factors(std::abs(id_from), std::abs(id_to), q2);
     ff[1] += A_0_shift(id_from, id_to, m_from, m_to);
+    // The matrix element of MesonDecays has the V - A sign of a decaying down-type quark: in b -> c the lepton is harder
+    // than the neutrino. In the decay of an up-type quark, c -> s, d, it is softer, so V enters with the opposite sign
+    // relative to the A_i, as in the c-quark decays of Ivanov, Korner, Santorelli, hep-ph/0007169 (A_FB of table VII). The
+    // fits for D and D_s quote V and A_i with the same sign. The widths contain only V^2.
+    if (is_D(std::abs(id_from)) || is_D_s(std::abs(id_from))) ff[0] = -ff[0];
     return ff;
 }
 
