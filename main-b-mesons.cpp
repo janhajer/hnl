@@ -96,7 +96,10 @@ int main(int argc, char** argv) {
                 break;
             }
             for (auto meson : mesons) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(true);
+            std::vector<std::pair<int, double>> decayed; // forceHadronLevel() draws the lifetimes of all hadrons again: keep those of the decayed ones, whose daughters start at their decay vertices
+            for (int line = 0; line < pythia.event.size(); ++line) if (!pythia.event[line].isFinal()) decayed.emplace_back(line, pythia.event[line].tau());
             pythia.forceHadronLevel(false); // moreDecays() can hang on HNL decays into quarks
+            for (auto [line, tau] : decayed) pythia.event[line].tau(tau);
             for (auto meson : mesons) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false);
         }
         for (int line = 0; line < pythia.event.size(); ++line) {

@@ -94,7 +94,10 @@ inline void write(Pythia8::Pythia& pythia, MesonDecays& decays, std::map<int, do
             break;
         }
         for (auto const& [meson, ratio] : branching_ratio) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(true);
+        std::vector<std::pair<int, double>> lifetimes; // forceHadronLevel() draws the lifetimes of all hadrons again: keep those of the decayed ones, whose daughters start at their decay vertices
+        for (int line = 0; line < pythia.event.size(); ++line) if (!pythia.event[line].isFinal()) lifetimes.emplace_back(line, pythia.event[line].tau());
         bool decayed = pythia.forceHadronLevel(false);
+        for (auto [line, tau] : lifetimes) pythia.event[line].tau(tau);
         for (auto const& [meson, ratio] : branching_ratio) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false);
         int line = decayed ? hnl_from(pythia.event, decays.forced) : 0;
         decays.forced = 0;
