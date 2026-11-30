@@ -139,7 +139,9 @@ bool MesonResonance::initBSM() {
 
 void MesonResonance::add_two_body() {
     if (!can_two_body()) return;
-    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, -lepton);
+    // J/psi and Upsilon -> N nubar through the neutral current, charged mesons -> N l+
+    bool onium = idRes == 443 || idRes == 553;
+    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, onium ? -(lepton + 1) : -lepton);
 }
 
 void MesonResonance::add_three_body(int meson) {
@@ -346,8 +348,9 @@ void MesonResonance::calcWidth(bool test) {
         return;
     }
     auto id_lep = mult == 2 ? id2Abs : id3Abs;
-    preFac = neutrino_coupling(id1Abs, id_lep + 1) * sqr(coupSMPtr->GF()) * Pythia8::pow3(mHat) / 8. / M_PI;
-    if (debug) print("preFac", preFac, neutrino_coupling(id1Abs, id_lep + 1), sqr(coupSMPtr->GF()), Pythia8::pow3(mHat));
+    auto id_light = is_light_neutrino(id_lep) ? id_lep : id_lep + 1; // the light neutrino of the mixing
+    preFac = neutrino_coupling(id1Abs, id_light) * sqr(coupSMPtr->GF()) * Pythia8::pow3(mHat) / 8. / M_PI;
+    if (debug) print("preFac", preFac, neutrino_coupling(id1Abs, id_light), sqr(coupSMPtr->GF()), Pythia8::pow3(mHat));
     widNow = 0.;
     if (preFac <= 0.) {
         if (debug) print("zero prefactor", idRes, id1Abs, id2Abs, id3Abs);
@@ -367,14 +370,17 @@ void MesonResonance::calcWidth(bool test) {
     switch (mult) {
         case 2 :
             if (is_heavy_neutral_lepton(id1Abs) && id2Abs > 10 && id2Abs < 17) {
-                preFac *= (mr1 + mr2 - sqr(mr2 - mr1)) * std::sqrt(lambda(1., mr1, mr2));
-                if (debug) print("preFac", preFac);
                 if (idRes == 443 || idRes == 553) {
+                    // V -> N nubar_alpha, 1805.08567 app. D: |U_alpha|^2 Gamma(V -> nu nubar) with Gamma(V -> nu nubar) /
+                    // Gamma(V -> e+ e-) of their eq. (D.1), times (1 - x)^2 (1 + x/2), x = m_N^2 / m_V^2, of a vector decaying
+                    // through a V-A current into a massive and a massless fermion (as W -> l nu)
+                    preFac *= sqr(1. - mr1) * (1. + mr1 / 2.);
                     preFac *= 27. * mHat / 8. / M_PI / sqr(coupSMPtr->alphaEM(sqr(mHat)));
                     auto term = 4. / 3. * coupSMPtr->sin2thetaW();
                     preFac *= idRes == 443 ? sqr(1. - 2 * term) / 4. : sqr(1. - term);
                     widNow = preFac * electron_branching_ratio(*particlePtr) * particlePtr->mWidth();
                 } else {
+                    preFac *= (mr1 + mr2 - sqr(mr2 - mr1)) * std::sqrt(lambda(1., mr1, mr2));
                     preFac *= CKM2(idRes);
                     widNow = preFac * sqr(decay_constant(idRes));
                 }

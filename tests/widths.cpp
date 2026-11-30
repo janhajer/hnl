@@ -141,6 +141,34 @@ TEST_CASE("two-body decays reproduce the measured branching ratios", "[widths]")
     CHECK_THAT(branching_ratio(hnl_width(431, 0, 13, 2, 2)), WithinRel(5.35e-3, 5e-2));
 }
 
+TEST_CASE("J/psi and Upsilon -> N nubar through the neutral current, as in 1805.08567 app. D", "[widths]") {
+    for (int onium : {443, 553}) for (double m_N : {1e-4, 1.5}) {
+        INFO(onium << " at m_N = " << m_N);
+        Pythia8::Pythia pythia(hnl::xml_dir(), false);
+        hnl::set_pythia_branching_ratios(pythia);
+        pythia.readString("Print:quiet = on");
+        for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, m_N);
+        pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, hnl::neutrino_coupling(1.), onium));
+        pythia.init();
+        auto const& particle = *pythia.particleData.particleDataEntryPtr(onium);
+        double ee = 0., N = 0.;
+        for (int i = 0; i < particle.sizeChannels(); ++i) {
+            auto const& channel = particle.channel(i);
+            if (channel.multiplicity() == 2 && channel.product(0) == 11 && channel.product(1) == -11) ee = channel.bRatio();
+            if (!hnl::has_neutrino(channel)) continue;
+            double charge = 0.;
+            for (int j = 0; j < channel.multiplicity(); ++j) charge += pythia.particleData.charge(channel.product(j));
+            CHECK(charge == 0.);
+            if (channel.product(0) == hnl::heavy_neutral_electron && channel.product(1) == -12) N = channel.bRatio();
+        }
+        // Gamma(V -> nu_e nubar_e) / Gamma(V -> e+ e-), eqs. (D.1) and of their section D.2, times (1 - x)^2 (1 + x/2)
+        double M = particle.m0(), x = sqr(m_N / M), s2 = pythia.coupSM.sin2thetaW(), alpha = pythia.coupSM.alphaEM(sqr(M)), G_F = pythia.coupSM.GF();
+        double ratio = 27. * sqr(G_F) * sqr(sqr(M)) / (256. * sqr(M_PI) * sqr(alpha)) * (onium == 443 ? sqr(1. - 8. / 3. * s2) : 4. * sqr(1. - 4. / 3. * s2));
+        REQUIRE(ee > 0.);
+        CHECK_THAT(N / ee, WithinRel(ratio * sqr(1. - x) * (1. + x / 2.), 1e-6));
+    }
+}
+
 TEST_CASE("K and D semileptonic decays reproduce the measured branching ratios", "[widths]") {
     CHECK_THAT(branching_ratio(hnl_width(130, 211, 11, 1, 2)), WithinRel(0.4055, 3e-2));
     CHECK_THAT(branching_ratio(hnl_width(321, 111, 11, 1, 2)), WithinRel(0.0507, 3e-2));
