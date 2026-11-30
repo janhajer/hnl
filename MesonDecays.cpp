@@ -58,17 +58,21 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
     restore();
     int id = ids[0];
     auto entry = particle_data->particleDataEntryPtr(id);
-    if (line == forced || (force_tau && std::abs(id) == 15)) for (int pos = 0; pos < entry->sizeChannels(); ++pos) if (!has_neutrino(entry->channel(pos))) {
-        switched_off.emplace_back(entry, pos, entry->channel(pos).onMode());
-        entry->channel(pos).onMode(0);
-    }
-    if (!entry->preparePick(id, masses[0])) return false;
-    auto const& channel = entry->pickChannel();
-    if (!has_neutrino(channel)) { // SM decay: Pythia picks again, without the HNL channels
-        for (int pos = 0; pos < entry->sizeChannels(); ++pos) if (has_neutrino(entry->channel(pos))) {
+    auto switch_off = [&](bool hnl) {
+        for (int pos = 0; pos < entry->sizeChannels(); ++pos) if (has_neutrino(entry->channel(pos)) == hnl) {
             switched_off.emplace_back(entry, pos, entry->channel(pos).onMode());
             entry->channel(pos).onMode(0);
         }
+    };
+    if (line != forced && without_hnl) { // SM decay by Pythia, without the HNL channels
+        switch_off(true);
+        return false;
+    }
+    if (line == forced) switch_off(false);
+    if (!entry->preparePick(id, masses[0])) return false;
+    auto const& channel = entry->pickChannel();
+    if (!has_neutrino(channel)) { // SM decay: Pythia picks again, without the HNL channels
+        switch_off(true);
         return false;
     }
     std::vector<int> products;

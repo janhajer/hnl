@@ -20,7 +20,7 @@ make -j
 
 ## Tests
 
-`ctest` in `build/` runs `tests/`: the form factors against values published with their fits, the kinematic constraints at q^2 = 0, and the SM limit of the widths (HNL of negligible mass, |U|^2 = 1) against measured branching ratios and lattice QCD rates, and the B -> D(*) l N widths of a heavy HNL against their zero-recoil limit (unpublished calculation by S. Biondini and J. Hajer). `-DBUILD_TESTING=OFF` skips them.
+`ctest` in `build/` runs `tests/`: the form factors against values published with their fits, the kinematic constraints at q^2 = 0, and the SM limit of the widths (HNL of negligible mass, |U|^2 = 1) against measured branching ratios and lattice QCD rates, and the B -> D(*) l N widths of a heavy HNL against their zero-recoil limit (unpublished calculation by S. Biondini and J. Hajer), and `ForcedDecays` in 400 inclusive pp collisions (one HNL per event, its weight, decay vertices). `-DBUILD_TESTING=OFF` skips them.
 
 The executables read Pythia's data from `<pythia prefix>/share/Pythia8/xmldoc`, fixed at build time; the environment variable `PYTHIA8DATA` overrides it.
 
@@ -35,10 +35,10 @@ The executables read Pythia's data from `<pythia prefix>/share/Pythia8/xmldoc`, 
 | `s` | K+, K_L, K_S |
 | `pi` | pi+ |
 
-Events are inclusive pp collisions (`SoftQCD:nonDiffractive`, as in `b-mesons`); as in mode 2 of `b-mesons`, one parent per event decays into an HNL, picked according to the branching ratios, and the event weight is the sum of these branching ratios. Only parents present after `next()` are found, so a parent must not come from the decay of another: the flavours are separate runs, and in the `c` run the b hadrons decay as in the SM and their D mesons are parents. The total is the sum over the flavours.
+Events are inclusive pp collisions (`SoftQCD:nonDiffractive`, as in `b-mesons`); as in mode 2 of `b-mesons`, one parent per event decays into an HNL (`ForcedDecays`), picked according to the branching ratios, and the event weight is the sum of these branching ratios. Only parents present at the end of the hadron level are found, so a parent must not come from the decay of another: the flavours are separate runs, and in the `c` run the b hadrons decay as in the SM and their D mesons are parents. The total is the sum over the flavours.
 
 * Run info: the attributes `hnl_id`, `hnl_mass_GeV`, `hnl_U2` and `parent_flavour`.
-* Events: the weight and the cross section [pb] of HNLs in the acceptance so far, sigma_gen sum(weights) / (generated events), with the numbers of saved and generated events; the last event has the final value.
+* Events: the weight and the cross section [pb] of HNLs in the acceptance so far, sigma_gen sum(weights) / (accepted events; Pythia does not accept the events of weight 0, without parents), with the numbers of saved and generated events; the last event has the final value.
 
 Weights and cross section are proportional to |U|^2 while the branching ratios are small. They use Pythia's meson production: for b hadrons it is about 1.5x above the measured cross section, with too few Lambda_b. The parent of the HNL is in the event record, so the events can be reweighted to data.
 
@@ -46,11 +46,12 @@ Validation against counting the HNLs of events in which the parents decay as in 
 
 ## HNLs from B mesons
 
-`b-mesons <m_N> <|U|^2> <events> <mode> [seed] [e|mu|tau]` (`main-b-mesons.cpp`; mode 0: SM branching ratios, 1: all B into HNLs, 2: one B per event into HNLs, 3: every tau into HNLs with all hadrons decaying as in the SM; the last argument is the neutrino the HNL mixes with, mu by default) shows the setup:
+`b-mesons <m_N> <|U|^2> <events> <mode> [seed] [e|mu|tau]` (`main-b-mesons.cpp`; mode 0: SM branching ratios, 1: all B into HNLs, 2: one B per event into HNLs, 3: one tau per event into HNLs with all hadrons decaying as in the SM; the last argument is the neutrino the HNL mixes with, mu by default) shows the setup:
 
 * `NeutrinoResonance`: HNL mass, widths and decays (Majorana by default),
 * `MesonResonance` for each meson: HNL channels added to its decay table, widths from arXiv:1805.08567 with the inputs below,
 * `MesonDecays`: decay handler that generates the HNL channels with the matrix element instead of phase space.
+* `ForcedDecays` (modes 2 and 3): user hook for one HNL per event. The parents do not decay during the hadron level; at its end one of them is picked according to the branching ratios into HNLs and decays into an HNL, the others decay as in the SM. Pythia's event weight (`info.weight()`, also in HepMC output) is multiplied by the sum of these branching ratios, so any main program gets HNL rates as sigma_gen sum(weights) / (accepted events); events without parents have weight 0 and are not counted as accepted by Pythia, which lowers sigma_gen accordingly. `parent()` and `hnl()` give their lines in the event record. The lifetimes of particles decayed before are kept, so all decay vertices stay consistent (`tests/forced_decays.cpp`).
 * `BaryonResonance`: Lambda_b -> Lambda_c l N with the lattice QCD form factors of arXiv:1503.01421; |M|^2 from Dirac traces, for any lepton and HNL masses. In the SM limit it gives their Gamma / |V_cb|^2 for e, mu and tau (21.5, 21.5, 7.15 ps^-1).
 * `TauResonance`: tau -> N pi, N K, N rho, N K*, N l nubar (mixing with nu_tau) and tau -> nu_tau l N (mixing with nu_e, nu_mu), l = e, mu, widths of arXiv:1805.08567; `MesonDecays` generates the three-body decays with the V-A matrix element. The tau decays as usual otherwise (Pythia's `TauDecays`). Below m_tau this adds the HNLs from taus of D_s and B decays, the main source for mixing with nu_tau.
 

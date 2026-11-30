@@ -3,23 +3,24 @@
 // HNLs from meson decays in inclusive pp collisions (SoftQCD:nonDiffractive) at 14 TeV, written as HepMC3 ascii.
 //
 // The HNL is nu_Rmu (9900014) with mass m_N, mixing |U_mu|^2 with nu_mu, and stable. The parents are the hadrons of one
-// flavour (parents()). Each event is generated with the SM, then one of its parents decays into an HNL: it is picked
-// according to the branching ratios into HNLs of all parents of the event and decays with the matrix element of
-// MesonDecays; all other hadrons decay as in the SM. A parent is only found if no parent decays into it, so the flavours
-// are generated separately: b hadrons decay normally in the c run, and their D mesons are parents there. The event
-// weight is the sum of these branching ratios, the probability that the event contains an HNL (for small branching
-// ratios). Saved are events whose HNL has 1.4 < |eta| < 3.5.
+// flavour (parents()). In each event one of its parents decays into an HNL (ForcedDecays): it is picked according to the
+// branching ratios into HNLs of all parents of the event and decays with the matrix element of MesonDecays; all other
+// hadrons decay as in the SM. A parent is only found if no parent decays into it, so the flavours are generated
+// separately: b hadrons decay normally in the c run, and their D mesons are parents there. The event weight is the sum of
+// these branching ratios, the probability that the event contains an HNL (for small branching ratios). Saved are events
+// whose HNL has 1.4 < |eta| < 3.5.
 //
-// Each saved event carries the cross section [pb] of HNLs in the acceptance so far, sigma_gen * sum(weights) / (generated
-// events), with the numbers of saved and generated events; the last event has the final value. The weights and the cross
+// Each saved event carries the cross section [pb] of HNLs in the acceptance so far, sigma_gen * sum(weights) / (accepted
+// events; Pythia does not accept events of weight 0, i.e. without parents, and lowers sigma_gen accordingly), with the
+// numbers of saved and generated events; the last event has the final value. The weights and the cross
 // section are proportional to |U_mu|^2 as long as the branching ratios are small, and so can be rescaled.
 
 #include <cmath>
-#include <map>
 #include <memory>
 #include <string>
 
 #include "BaryonDecays.hh"
+#include "ForcedDecays.hh"
 #include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "hepmc.hh"
@@ -48,13 +49,7 @@ inline std::vector<int> parents(std::string const& flavour) {
     return {};
 }
 
-// HNL in the event that comes from the meson in line `forced`, 0 if none
-inline int hnl_from(Pythia8::Event const& event, int forced) {
-    for (int line = 0; line < event.size(); ++line) if (event[line].idAbs() == hnl_id && event[line].mother1() == forced) return line;
-    return 0;
-}
-
-inline void write(Pythia8::Pythia& pythia, MesonDecays& decays, std::map<int, double> const& branching_ratio, double mass, double coupling, std::string const& flavour, int events) {
+inline void write(Pythia8::Pythia& pythia, ForcedDecays const& forced, double mass, double coupling, std::string const& flavour, int events) {
     auto run_info = std::make_shared<HepMC3::GenRunInfo>();
     run_info->tools().push_back({"Pythia8", std::to_string(pythia.parm("Pythia:versionNumber")), "pp at " + std::to_string(pythia.info.eCM()) + " GeV"});
     run_info->set_weight_names(pythia.info.weightNameVector());
@@ -71,7 +66,7 @@ inline void write(Pythia8::Pythia& pythia, MesonDecays& decays, std::map<int, do
     double sum = 0.; // of the weights of the saved events
     double sum2 = 0.;
     auto cross_section = [&]() -> std::pair<double, double> { // pb
-        double sigma = pythia.info.sigmaGen() * 1e9 * sum / generated;
+        double sigma = pythia.info.sigmaGen() * 1e9 * sum / pythia.info.nAccepted();
         double error = sum > 0. ? sigma * std::sqrt(sqr(pythia.info.sigmaErr() / pythia.info.sigmaGen()) + sum2 / sqr(sum)) : 0.;
         return {sigma, error};
     };
@@ -79,29 +74,12 @@ inline void write(Pythia8::Pythia& pythia, MesonDecays& decays, std::map<int, do
     while (saved < events) {
         if (!pythia.next()) continue;
         ++generated;
-        double weight = 0.;
-        std::vector<std::pair<int, double>> candidates;
-        for (int line = 0; line < pythia.event.size(); ++line) {
-            auto const& particle = pythia.event[line];
-            if (!particle.isFinal() || !branching_ratio.count(particle.idAbs())) continue;
-            weight += branching_ratio.at(particle.idAbs());
-            candidates.emplace_back(line, weight);
-        }
-        if (weight <= 0.) continue;
-        double pick = weight * pythia.rndm.flat();
-        for (auto [line, cumulative] : candidates) if (pick < cumulative) {
-            decays.forced = line;
-            break;
-        }
-        for (auto const& [meson, ratio] : branching_ratio) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(true);
-        bool decayed = pythia.forceHadronLevel(false);
-        for (auto const& [meson, ratio] : branching_ratio) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false);
-        int line = decayed ? hnl_from(pythia.event, decays.forced) : 0;
-        decays.forced = 0;
+        int line = forced.hnl();
         if (line == 0) {
-            if (debug) print("no HNL after the forced decay in event", generated);
+            if (debug && forced.weight() > 0.) print("no HNL after the forced decay in event", generated);
             continue;
         }
+        double weight = pythia.info.weight(); // sum of the branching ratios
         double eta = std::abs(pythia.event[line].eta());
         if (!(1.4 < eta && eta < 3.5)) continue;
 
@@ -110,8 +88,7 @@ inline void write(Pythia8::Pythia& pythia, MesonDecays& decays, std::map<int, do
         sum2 += sqr(weight);
         if (debug) print("saved event", saved, "of", generated, "HNL from", pythia.event[pythia.event[line].mother1()].id(), "eta", eta, "weight", weight);
         HepMC3::GenEvent event(run_info, HepMC3::Units::GEV, HepMC3::Units::MM);
-        converter.fill_next_event(pythia, event);
-        for (auto& value : event.weights()) value *= weight;
+        converter.fill_next_event(pythia, event); // the weights of pythia.info contain the sum of the branching ratios
         auto [sigma, error] = cross_section();
         auto cross_section_ptr = std::make_shared<HepMC3::GenCrossSection>();
         event.set_cross_section(cross_section_ptr);
@@ -145,24 +122,20 @@ inline bool write_hepmc(double mass, double coupling, std::string const& flavour
     }
     auto decays = std::make_shared<MesonDecays>(pythia, mesons);
     pythia.setDecayPtr(decays);
+    auto forced = std::make_shared<ForcedDecays>(decays, mesons);
+    pythia.addUserHooksPtr(forced);
     if (!pythia.init()) return false;
 
-    std::map<int, double> branching_ratio; // into HNLs, of the mesons that have such decays
+    double total = 0.;
     for (auto meson : mesons) {
-        double ratio = 0.;
-        for_each(*pythia.particleData.particleDataEntryPtr(meson), [&ratio](Pythia8::DecayChannel const& channel) {
-            if (has_neutrino(channel)) ratio += channel.bRatio();
-        });
-        print("BR(", meson, "-> N X) =", ratio);
-        if (ratio <= 0.) continue;
-        branching_ratio[meson] = ratio;
-        pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false); // decayed after the choice in write()
+        print("BR(", meson, "-> N X) =", forced->branching_ratio(meson));
+        total += forced->branching_ratio(meson);
     }
-    if (branching_ratio.empty()) {
+    if (total <= 0.) {
         print("No meson decays into HNLs of mass", mass, "GeV");
         return false;
     }
-    write(pythia, *decays, branching_ratio, mass, coupling, flavour, events);
+    write(pythia, *forced, mass, coupling, flavour, events);
     return true;
 }
 

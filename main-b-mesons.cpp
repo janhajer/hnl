@@ -6,8 +6,9 @@
 // mode 1: all B mesons decay into HNLs, each HNL is weighted with the branching ratio of its parent;
 //         fine for HNL distributions, but the other B of the event does not decay as in the SM.
 // mode 2: one B per event decays into HNLs, picked according to the branching ratios; all other hadrons decay as in the SM.
-//         The weight is the sum of the branching ratios of the B mesons in the event.
-// mode 3: all hadrons decay as in the SM, every tau decays into HNLs (m_N < m_tau); the weight is BR(tau -> N X).
+//         The weight is the sum of the branching ratios of the B mesons in the event (ForcedDecays).
+// mode 3: as mode 2 for the tau leptons (m_N < m_tau): all hadrons decay as in the SM, one tau per event decays into HNLs;
+//         the weight is the sum of BR(tau -> N X) over the tau leptons of the event.
 // Modes 0 and 3 include tau -> N X (tau from D_s, B, ... decays), modes 1 and 2 only B mesons and Lambda_b.
 #include <fstream>
 #include <iostream>
@@ -18,6 +19,7 @@
 #include "Pythia8/Pythia.h"
 
 #include "BaryonDecays.hh"
+#include "ForcedDecays.hh"
 #include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "TauResonance.hh"
@@ -59,8 +61,12 @@ int main(int argc, char** argv) {
         else pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, hnl::neutrino_coupling(coupling), meson));
     }
     auto decays = std::make_shared<hnl::MesonDecays>(pythia, mesons);
-    decays->force_tau = mode == 3;
     pythia.setDecayPtr(decays);
+    std::shared_ptr<hnl::ForcedDecays> forced;
+    if (mode == 2 || mode == 3) {
+        forced = std::make_shared<hnl::ForcedDecays>(decays, mode == 2 ? std::vector<int>{511, 521, 531, 541, 5122} : std::vector<int>{15});
+        pythia.addUserHooksPtr(forced);
+    }
     if (!pythia.init()) return 1;
 
     std::map<int, double> branching_ratio; // into HNLs
@@ -70,7 +76,6 @@ int main(int argc, char** argv) {
             if (hnl::has_neutrino(channel)) branching_ratio[meson] += channel.bRatio();
             else if (mode == 1) channel.onMode(0);
         });
-        if (mode == 2) entry.setMayDecay(false); // decayed after the choice below
         hnl::print("BR(", meson, "-> N X) =", branching_ratio[meson]);
     }
     if (mode == 3 && branching_ratio[15] <= 0.) {
@@ -82,38 +87,19 @@ int main(int argc, char** argv) {
     file << "weight_pb,parent,E,px,py,pz,x,y,z,t,x_dec,y_dec,z_dec,t_dec,parent_E,parent_px,parent_py,parent_pz\n";
     for (int event = 0; event < events; ++event) {
         if (!pythia.next()) continue;
-        double sum = 0.;
-        if (mode == 2) {
-            std::vector<std::pair<int, double>> candidates;
-            for (int line = 0; line < pythia.event.size(); ++line) if (pythia.event[line].isFinal() && branching_ratio.count(pythia.event[line].idAbs())) {
-                sum += branching_ratio[pythia.event[line].idAbs()];
-                candidates.emplace_back(line, sum);
-            }
-            if (candidates.empty()) continue;
-            double pick = sum * pythia.rndm.flat();
-            for (auto [line, cumulative] : candidates) if (pick < cumulative) {
-                decays->forced = line;
-                break;
-            }
-            for (auto meson : mesons) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(true);
-            pythia.forceHadronLevel(false); // moreDecays() can hang on HNL decays into quarks
-            for (auto meson : mesons) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false);
-        }
         for (int line = 0; line < pythia.event.size(); ++line) {
             auto const& particle = pythia.event[line];
             if (particle.idAbs() != id_N) continue;
             int parent = pythia.event[particle.mother1()].idAbs();
             if (!branching_ratio.count(parent)) continue;
-            if (mode == 2 && particle.mother1() != decays->forced) continue;
-            if (mode == 3 && parent != 15) continue;
-            double weight = mode == 0 ? 1. : mode == 2 ? sum : branching_ratio[parent];
+            if (forced && line != forced->hnl()) continue;
+            double weight = mode == 0 ? 1. : mode == 1 ? branching_ratio[parent] : pythia.info.weight();
             auto const& p = particle.p();
             auto const& v = particle.vProd();
             auto const& d = particle.vDec();
             auto const& q = pythia.event[particle.mother1()].p();
             file << weight << ',' << parent << ',' << p.e() << ',' << p.px() << ',' << p.py() << ',' << p.pz() << ',' << v.px() << ',' << v.py() << ',' << v.pz() << ',' << v.e() << ',' << d.px() << ',' << d.py() << ',' << d.pz() << ',' << d.e() << ',' << q.e() << ',' << q.px() << ',' << q.py() << ',' << q.pz() << '\n';
         }
-        decays->forced = 0;
     }
     // the weights above are per event; multiply by sigma / events
     file << "#sigma_pb_per_event," << pythia.info.sigmaGen() * 1e9 / pythia.info.nAccepted() << '\n';
