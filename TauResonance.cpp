@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include <boost/math/quadrature/gauss_kronrod.hpp>
 
@@ -69,7 +71,17 @@ TauResonance::TauResonance(Pythia8::Pythia& pythia, std::function<double (int id
 
 bool TauResonance::init(Pythia8::Info* infoPtrIn) {
     sum = 0.;
-    if (!ResonanceWidths::init(infoPtrIn)) return false;
+    // The SM channels carry the tau decay matrix elements of TauDecays (meMode 1521 to 1561), which
+    // ResonanceWidths::init() reports as not acceptable for a resonance; calcWidth() gives them their stored widths, as
+    // init() does for meMode >= 100. Hide the meModes from init() and restore them for the decays.
+    std::vector<std::pair<int, int>> me_modes;
+    for (int i = 0; i < particlePtr->sizeChannels(); ++i) if (particlePtr->channel(i).meMode() > 103) {
+        me_modes.emplace_back(i, particlePtr->channel(i).meMode());
+        particlePtr->channel(i).meMode(0);
+    }
+    bool initialised = ResonanceWidths::init(infoPtrIn);
+    for (auto [i, me_mode] : me_modes) particlePtr->channel(i).meMode(me_mode);
+    if (!initialised) return false;
     // as MesonResonance: width SM plus HNL channels, the channels open for the particle add up to one
     double width = tau_to_Gamma(tau0_sm) + sum;
     particlePtr->rescaleBR(particlePtr->mWidth() / width);
