@@ -68,7 +68,7 @@ TEST_CASE("vector form factors satisfy A_0(0) = A_3(0) with a small shift", "[fo
         int from, to;
         double m_from, m_to;
     };
-    for (auto t : {Transition{411, 313, 1.86966, 0.89555}, {511, 413, 5.27966, 2.01026}, {511, 213, 5.27966, 0.77526},
+    for (auto t : {Transition{411, 313, 1.86966, 0.89555}, {511, 413, 5.27966, 2.01026}, {511, 213, 5.27966, 0.77526}, {521, 223, 5.27934, 0.78266},
                    {531, 433, 5.36692, 2.1122}, {531, 323, 5.36692, 0.89167}, {541, 443, 6.27447, 3.0969}}) {
         INFO(t.from << " -> " << t.to);
         auto ff = hnl::vector_form_factors(t.from, t.to, 0., t.m_from, t.m_to);

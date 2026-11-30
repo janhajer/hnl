@@ -159,6 +159,12 @@ TEST_CASE("B semileptonic decays reproduce the measured branching ratios with th
     CHECK_THAT(reduced_width(hnl_width(511, 413, 11, 2, 3)) * sqr(39.23e-3) * tau_B0, WithinRel(0.0487, 4e-2));
 }
 
+TEST_CASE("B+ -> eta, eta' reproduce the measured branching ratios", "[widths]") {
+    // B -> pi and the u ubar content; PDG 2025: 3.5(4)e-5 and 2.4(7)e-5
+    CHECK_THAT(branching_ratio(hnl_width(521, 221, 11, 1, 3)), WithinRel(3.5e-5, 11e-2));
+    CHECK_THAT(branching_ratio(hnl_width(521, 331, 11, 1, 3)), WithinRel(2.4e-5, 29e-2));
+}
+
 TEST_CASE("B_s -> D_s* and B_c -> J/psi reproduce HPQCD", "[widths]") {
     // Gamma / |eta_EW V_cb|^2: HPQCD 21B (arXiv:2105.11433) for l = e, HPQCD 20 (arXiv:2007.06957) for l = mu
     CHECK_THAT(reduced_width(hnl_width(531, 433, 11, 2, 3)), WithinRel(2.07e13, 3e-2));

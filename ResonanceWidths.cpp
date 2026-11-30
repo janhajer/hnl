@@ -86,7 +86,8 @@ bool MesonResonance::can_three_body(int meson) {
     if (idRes == 431 && meson == 323) return false;
     if (idRes == 431 && meson == 311) return false;
     if (idRes == 431 && meson == 421) return false;
-    if (meson == 221) return idRes == 431 ? true : false;
+    if (meson == 221) return idRes == 431 || idRes == 521; // D_s -> eta (s sbar), B+ -> eta (u ubar)
+    if (meson == 331 || meson == 223) return idRes == 521; // B+ -> eta', omega (u ubar)
     if (idRes == 511 && meson == 313) return false;
     if (idRes == 521 && meson == 323) return false;
     if (idRes == 421 && meson == 213) return false;
@@ -148,7 +149,7 @@ void MesonResonance::add_three_body(int meson) {
 }
 
 std::vector<int> MesonResonance::mesons() {
-    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443};
+    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443, 331, 223};
 }
 
 bool MesonResonance::allowCalc() {
@@ -235,7 +236,7 @@ std::pair<int, int> quark_pair(int id) {
 }
 
 double clebsch_gordan_2(int id) {
-    return id == 111 || id == 113 ? .5 : 1;
+    return id == 111 || id == 113 || id == 223 ? .5 : 1; // eta and eta' have their u ubar content in the form factor
 }
 
 double MesonResonance::CKM2(int id) {
@@ -301,6 +302,7 @@ int down_idx(int down) {
 
 double MesonResonance::CKM2(int id_1, int id_2) {
     if (id_1 == 431 && id_2 == 221) return coupSMPtr->V2CKMgen(2, 2); // c -> s; the s sbar content of the eta is in its form factor
+    if (id_1 == 521 && (id_2 == 221 || id_2 == 331 || id_2 == 223)) return coupSMPtr->V2CKMgen(1, 3); // b -> u
     auto pair_1 = quarks(id_1);
     auto pair_2 = quarks(id_2);
     auto up = get_up_type({pair_1.first, pair_1.second, pair_2.first, pair_2.second});

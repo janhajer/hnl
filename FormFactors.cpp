@@ -108,6 +108,15 @@ BCL const& B_pi() {
     return bcl;
 }
 
+// --- B+ -> eta, eta': B -> pi for the u ubar component, which is cos phi / sqrt(2) of the eta and sin phi / sqrt(2) of the
+//     eta' in the quark-flavour basis, phi = 39.3(1.0) deg (Feldmann, Kroll, Stech, hep-ph/9802409, their average). The
+//     clebsch_gordan_2 of the width is 1 for them; a gluonic contribution to B -> eta' is neglected.
+std::array<double, 2> B_eta(int id_to, double q2) {
+    auto const phi = 39.3 * M_PI / 180.;
+    auto content = (id_to == 221 ? std::cos(phi) : std::sin(phi)) / M_SQRT2;
+    return {content * B_pi().f_plus(q2), content * B_pi().f_0(q2)};
+}
+
 // --- B_s -> K: FLAG 2024 lattice average, table 40 and appendix B.3.3 (N+ = N0 = 4; the cut starts at B pi)
 BCL const& B_s_K() {
     static auto const m_B = 5.27931, m_pi = 0.1349766, m_B_s = 5.36688, m_K = 0.493677;
@@ -195,6 +204,12 @@ struct BSZ {
 // B -> rho: BSZ LCSR-only fit, table 14
 BSZ const& B_rho() {
     static BSZ const bsz{5.27963, 0.77526, {0.36, -0.83, 1.33}, {0.26, 0.39, 0.16}, {0.30, 0.76, 0.46}, {0.33, -0.86, 1.80}};
+    return bsz;
+}
+
+// B+ -> omega: BSZ LCSR-only fit, table 14; the 1/2 of the u ubar content is in clebsch_gordan_2, as for the rho0
+BSZ const& B_omega() {
+    static BSZ const bsz{5.27963, 0.78266, {0.33, -0.83, 1.42}, {0.24, 0.34, 0.09}, {0.27, 0.66, 0.28}, {0.30, -0.83, 1.72}};
     return bsz;
 }
 
@@ -339,6 +354,7 @@ std::array<double, 2> pseudoscalar_form_factors(int id_from, int id_to, double q
     if (is_D(id_from) && is_pi(id_to)) return bcl(D_pi());
     if (is_D_s(id_from) && is_eta(id_to)) return D_s_eta(q2);
     if (is_B(id_from) && is_pi(id_to)) return bcl(B_pi());
+    if (id_from == 521 && is_eta(id_to)) return B_eta(id_to, q2);
     if (is_B_s(id_from) && is_K(id_to)) return bcl(B_s_K());
     if (is_B(id_from) && is_D(id_to)) return bcl(B_D());
     if (is_B_s(id_from) && is_D_s(id_to)) return bcl(B_s_D_s());
@@ -353,6 +369,7 @@ std::array<double, 4> fit_vector_form_factors(int id_from, int id_to, double q2)
     if (is_D(id_from) && is_K_star(id_to)) return D_K_star(q2);
     if (is_B(id_from) && is_D_star(id_to)) return B_D_star()(q2);
     if (is_B(id_from) && is_rho(id_to)) return B_rho()(q2);
+    if (id_from == 521 && id_to == 223) return B_omega()(q2);
     if (is_B_s(id_from) && is_D_s_star(id_to)) return B_s_D_s_star()(q2);
     if (is_B_s(id_from) && is_K_star(id_to)) return B_s_K_star()(q2);
     if (is_B_c(id_from) && id_to == 443) return B_c_J_psi()(q2);

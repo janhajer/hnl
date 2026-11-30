@@ -86,7 +86,8 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | B_s -> D_s | HPQCD 19, arXiv:1906.00701, table VIII | as FLAG 2024 table 46 |
 | B -> D* | FLAG 2024 table 53 (N_f = 2+1) in the BGL form of FNAL/MILC 21, arXiv:2105.14019 | lattice and data; \|V_cb\| of the fit 39.23e-3 |
 | B_s -> D_s* | HPQCD 21B, arXiv:2105.11433, table XIII | HPQCD 23 publishes no coefficients |
-| B -> rho | BSZ, arXiv:1503.05534, table 14 | LCSR |
+| B -> rho, B+ -> omega | BSZ, arXiv:1503.05534, table 14 | LCSR; with the global-fit \|V_ub\| 1.31 (rho) and 1.46 (omega) times the measured branching ratios |
+| B+ -> eta, eta' | B -> pi above times the u ubar content, mixing angle 39.3 deg of Feldmann, Kroll, Stech, hep-ph/9802409 | 1.08 and 0.75 times B(B+ -> eta (eta') l nu) = 3.5(4) (2.4(7)) e-5 (PDG 2025) |
 | B_s -> K* | BSZ, table 15 | LCSR and lattice |
 | B_c -> eta_c | Ivanov, Korner, Santorelli, hep-ph/0007169 | quark model; no lattice result |
 | B_c -> J/psi | HPQCD 20, arXiv:2007.06957, table XVI | HPQCD 25 (arXiv:2503.15090) agrees in the total rate |
