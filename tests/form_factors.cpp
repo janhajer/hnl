@@ -70,12 +70,13 @@ TEST_CASE("vector form factors satisfy A_0(0) = A_3(0) with a small shift", "[fo
     };
     for (auto t : {Transition{411, 313, 1.86966, 0.89555}, {511, 413, 5.27966, 2.01026}, {511, 213, 5.27966, 0.77526}, {521, 223, 5.27934, 0.78266},
                    {531, 433, 5.36692, 2.1122}, {531, 323, 5.36692, 0.89167}, {541, 443, 6.27447, 3.0969}, {411, 113, 1.86966, 0.77526},
-                   {421, 213, 1.86484, 0.77526}, {411, 223, 1.86966, 0.78266}, {431, 313, 1.96835, 0.89555}, {431, 333, 1.96835, 1.019461}}) {
+                   {421, 213, 1.86484, 0.77526}, {411, 223, 1.86966, 0.78266}, {431, 313, 1.96835, 0.89555}, {431, 333, 1.96835, 1.019461},
+                   {541, 533, 6.27447, 5.4154}, {541, 513, 6.27447, 5.32471}, {541, 423, 6.27447, 2.00685}}) {
         INFO(t.from << " -> " << t.to);
         auto ff = hnl::vector_form_factors(t.from, t.to, 0., t.m_from, t.m_to);
         auto A_3 = ((t.m_from + t.m_to) * ff[2] - (t.m_from - t.m_to) * ff[3]) / (2. * t.m_to);
         CHECK_THAT(ff[1], WithinRel(A_3, 1e-10));
         // the fits satisfy the constraint to their precision: the shift is a few % of A_0 at most
-        CHECK(std::abs(hnl::A_0_shift(t.from, t.to, t.m_from, t.m_to)) < 0.04 * ff[1]);
+        CHECK(std::abs(hnl::A_0_shift(t.from, t.to, t.m_from, t.m_to)) < 0.04 * std::abs(ff[1])); // A_0 < 0 in the c-quark decays of B_c
     }
 }

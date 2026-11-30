@@ -182,6 +182,12 @@ TEST_CASE("B_s -> D_s* and B_c -> J/psi reproduce HPQCD", "[widths]") {
     CHECK_THAT(reduced_width(hnl_width(541, 443, 13, 2, 3)), WithinRel(1.73e13, 3e-2));
 }
 
+TEST_CASE("B_c -> B_s, B0 l nu of the quark model agree with lattice QCD", "[widths]") {
+    // HPQCD, arXiv:2003.00914: Gamma(B_c+ -> B_s0 l+ nu) = 26.2(1.2) and Gamma(B_c+ -> B0 l+ nu) = 1.65(10) in 1e9 / s
+    CHECK_THAT(hnl_width(541, 531, 11, 2, 2).width / hbar, WithinRel(26.2e9, 0.15));
+    CHECK_THAT(hnl_width(541, 511, 11, 2, 1).width / hbar, WithinRel(1.65e9, 0.15));
+}
+
 TEST_CASE("Lambda_b -> Lambda_c l nu reproduces Detmold, Lehner, Meinel", "[widths]") {
     // Gamma / |V_cb|^2 = 21.5 (e, mu) and 7.15 (tau) ps^-1, arXiv:1503.01421
     auto width = [](double m_l) {
