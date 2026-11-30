@@ -20,7 +20,7 @@ make -j
 
 ## Tests
 
-`ctest` in `build/` runs `tests/`: the form factors against values published with their fits, the kinematic constraints at q^2 = 0, and the SM limit of the widths (HNL of negligible mass, |U|^2 = 1) against measured branching ratios and lattice QCD rates, and the B -> D(*) l N widths of a heavy HNL against their zero-recoil limit (unpublished calculation by S. Biondini and J. Hajer). `-DBUILD_TESTING=OFF` skips them.
+`ctest` in `build/` runs `tests/`: the form factors against values published with their fits, the kinematic constraints at q^2 = 0, and the SM limit of the widths (HNL of negligible mass, |U|^2 = 1) against measured branching ratios and lattice QCD rates, and the B -> D(*) l N widths of a heavy HNL against their zero-recoil limit (unpublished calculation by S. Biondini and J. Hajer), and the data weights on hand-made decay chains. `-DBUILD_TESTING=OFF` skips them.
 
 The executables read Pythia's data from `<pythia prefix>/share/Pythia8/xmldoc`, fixed at build time; the environment variable `PYTHIA8DATA` overrides it.
 
@@ -40,7 +40,22 @@ Events are inclusive pp collisions (`SoftQCD:nonDiffractive`, as in `b-mesons`);
 * Run info: the attributes `hnl_id`, `hnl_mass_GeV`, `hnl_U2` and `parent_flavour`.
 * Events: the weight and the cross section [pb] of HNLs in the acceptance so far, sigma_gen sum(weights) / (generated events), with the numbers of saved and generated events; the last event has the final value.
 
-Weights and cross section are proportional to |U|^2 while the branching ratios are small. They use Pythia's meson production: for b hadrons it is about 1.5x above the measured cross section, with too few Lambda_b. The parent of the HNL is in the event record, so the events can be reweighted to data.
+Weights and cross section are proportional to |U|^2 while the branching ratios are small. They use Pythia's meson production: for b hadrons it is about 1.5x above the measured cross section, with too few Lambda_b and B_c. Each event carries the attribute `data_weight` of the HNL's parent (below), which normalises it to the measured cross sections.
+
+## HNL rates normalised to data
+
+`data_weight(event, line)` (`DataWeights.hh`) is the weight that brings the production of the HNL parent in line `line` in Pythia 8.3 (Monash, `SoftQCD:nonDiffractive`, 13-14 TeV) to the measured cross sections: that of the weakly decaying b hadron the parent comes from, else of the c hadron, else 1 (K, pi; a tau from a D_s takes the D_s weight).
+
+| parent | weight | from |
+|---|---|---|
+| B+, B0 | 0.57 | sigma(b) of LHCb (arXiv:1612.05140, 7 and 13 TeV) and CMS (arXiv:1609.00873) is Pythia / 1.47; LHCb b-hadron fractions |
+| B_s | 0.61 | f_s / (f_u + f_d) = 0.122 (LHCb, arXiv:1902.06794), Pythia 0.114 |
+| B_c | 1.5 | f_c / (f_u + f_d) = 3.78e-3 (LHCb, arXiv:1910.13404, 24 % uncertainty from B(B_c -> J/psi mu nu)), Pythia 1.45e-3 |
+| Lambda_b | 0.57 / 0.044 [0.0793 + exp(-1.022 - 0.107 pT/GeV)] (5.7 at pT = 0, 1.6 at 20 GeV) | f_Lb / (f_u + f_d)(pT) of LHCb (arXiv:1902.06794), Pythia flat 0.044 |
+| D0, D+, D_s | 1.03, 0.89, 0.97 | ALICE (arXiv:2308.04877) and LHCb (arXiv:1510.01707) at 13 TeV |
+| Lambda_c | 7.3 | ALICE at \|y\| < 0.5: Lambda_c / D0 = 0.45, Pythia 0.064. At 2 < y < 4.5 LHCb measured 0.14(5) at 7 TeV (arXiv:1302.2864), 0.11 with B(Lambda_c -> p K pi) of PDG 2025, which would be a weight of 1.8 |
+
+Pythia / data varies by +-25 % between pseudorapidity bins (LHCb b hadrons: 2.07 at 2 < eta < 2.5, 1.25 at 4 < eta < 4.5), which these averages do not follow. `b-mesons` writes the weight in the last column of its CSV, `write-hepmc` as an event attribute.
 
 Validation against counting the HNLs of events in which the parents decay as in the SM (with their HNL channels): b (m_N = 1 GeV, |U|^2 = 10), c (1 GeV, 1), s (0.3 GeV, 0.1) and pi (0.02 GeV, 0.1) agree to -2.0, +3.6, -3.3 and -1.3 %, within the statistical uncertainties of 2-4 %.
 

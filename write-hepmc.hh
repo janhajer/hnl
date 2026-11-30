@@ -12,7 +12,9 @@
 //
 // Each saved event carries the cross section [pb] of HNLs in the acceptance so far, sigma_gen * sum(weights) / (generated
 // events), with the numbers of saved and generated events; the last event has the final value. The weights and the cross
-// section are proportional to |U_mu|^2 as long as the branching ratios are small, and so can be rescaled.
+// section are proportional to |U_mu|^2 as long as the branching ratios are small, and so can be rescaled. The attribute
+// data_weight of each event is that of the HNL's parent (DataWeights.hh): with it the events follow the measured hadron
+// cross sections instead of Pythia's.
 
 #include <cmath>
 #include <map>
@@ -20,6 +22,7 @@
 #include <string>
 
 #include "BaryonDecays.hh"
+#include "DataWeights.hh"
 #include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "hepmc.hh"
@@ -114,6 +117,7 @@ inline void write(Pythia8::Pythia& pythia, MesonDecays& decays, std::map<int, do
         if (debug) print("saved event", saved, "of", generated, "HNL from", pythia.event[pythia.event[line].mother1()].id(), "eta", eta, "weight", weight);
         HepMC3::GenEvent event(run_info, HepMC3::Units::GEV, HepMC3::Units::MM);
         converter.fill_next_event(pythia, event);
+        event.add_attribute("data_weight", std::make_shared<HepMC3::DoubleAttribute>(data_weight(pythia.event, pythia.event[line].mother1())));
         for (auto& value : event.weights()) value *= weight;
         auto [sigma, error] = cross_section();
         auto cross_section_ptr = std::make_shared<HepMC3::GenCrossSection>();
