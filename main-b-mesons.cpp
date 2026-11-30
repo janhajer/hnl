@@ -1,5 +1,6 @@
 // HNLs from B meson, Lambda_b and tau decays in pp collisions at 14 TeV with Pythia 8.3.
-// b-mesons <m_N [GeV]> <|U|^2> <events> <mode> [seed] [flavour: e, mu (default), tau: the neutrino the HNL mixes with]
+// b-mesons <m_N [GeV]> <|U|^2> <events> <mode> [seed] [flavour: e, mu (default), tau: the neutrino the HNL mixes with; or
+// ratios |U_e|^2:|U_mu|^2:|U_tau|^2, e.g. 0:1:1, for an HNL mixing with several, |U|^2 being the sum]
 // Writes b-mesons-<m_N>.csv, one line per HNL from a B meson or tau: weight [pb], parent, HNL four-momentum [GeV], production and decay vertex [mm],
 // parent four-momentum [GeV].
 // mode 0: SM branching ratios, the weight is the cross section per event.
@@ -9,10 +10,13 @@
 //         The weight is the sum of the branching ratios of the B mesons in the event.
 // mode 3: all hadrons decay as in the SM, every tau decays into HNLs (m_N < m_tau); the weight is BR(tau -> N X).
 // Modes 0 and 3 include tau -> N X (tau from D_s, B, ... decays), modes 1 and 2 only B mesons and Lambda_b.
+#include <algorithm>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 
 #include "Pythia8/Pythia.h"
@@ -28,10 +32,20 @@ using hnl::parse;
 
 int main(int argc, char** argv) {
     std::vector<std::string> arguments(argv + 1, argv + argc);
-    std::string usage = "usage: b-mesons <m_N [GeV] > 0> <|U|^2 > 0> <events > 0> <mode: 0 SM, 1 all B, 2 one B, 3 all tau> [seed] [flavour: e, mu, tau]";
+    std::string usage = "usage: b-mesons <m_N [GeV] > 0> <|U|^2 > 0> <events > 0> <mode: 0 SM, 1 all B, 2 one B, 3 all tau> [seed] [flavour: e, mu, tau, or ratios U_e^2:U_mu^2:U_tau^2]";
     double mass = 0., coupling = 0.;
     int events = 0, mode = -1, seed = 0;
-    int id_N = arguments.size() < 6 ? hnl::heavy_neutral_muon : arguments.at(5) == "e" ? hnl::heavy_neutral_electron : arguments.at(5) == "mu" ? hnl::heavy_neutral_muon : arguments.at(5) == "tau" ? hnl::heavy_neutral_tau : 0;
+    std::string flavour = arguments.size() < 6 ? "mu" : arguments.at(5);
+    std::vector<double> ratios; // |U_e|^2 : |U_mu|^2 : |U_tau|^2 of an HNL mixing with several neutrinos
+    if (flavour.find(':') != std::string::npos) {
+        auto spaced = flavour;
+        std::replace(spaced.begin(), spaced.end(), ':', ' ');
+        std::istringstream stream(spaced);
+        for (double ratio; stream >> ratio;) ratios.push_back(ratio);
+        if (!stream.eof()) ratios.clear();
+    }
+    bool mixed = ratios.size() == 3 && std::min({ratios[0], ratios[1], ratios[2]}) >= 0. && ratios[0] + ratios[1] + ratios[2] > 0.;
+    int id_N = flavour == "e" ? hnl::heavy_neutral_electron : flavour == "mu" ? hnl::heavy_neutral_muon : flavour == "tau" || mixed ? hnl::heavy_neutral_tau : 0;
     if (arguments.size() < 4 || arguments.size() > 6 || id_N == 0
         || !parse(arguments.at(0), mass) || mass <= 0.
         || !parse(arguments.at(1), coupling) || coupling <= 0.
@@ -52,11 +66,16 @@ int main(int argc, char** argv) {
     }
     std::vector<int> mesons{511, 521, 531, 541, 5122}; // 5122: Lambda_b -> Lambda_c l N
     if (mode == 0 || mode == 3) mesons.push_back(15); // tau -> N X
-    pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, hnl::neutrino_coupling(coupling), mass, id_N));
+    std::function<double (int, int)> neutrino_coupling = hnl::neutrino_coupling(coupling);
+    if (mixed) {
+        double sum = ratios[0] + ratios[1] + ratios[2];
+        neutrino_coupling = hnl::mixing(id_N, coupling * ratios[0] / sum, coupling * ratios[1] / sum, coupling * ratios[2] / sum);
+    }
+    pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, neutrino_coupling, mass, id_N));
     for (auto meson : mesons) {
-        if (meson == 15) pythia.addResonancePtr(std::make_shared<hnl::TauResonance>(pythia, hnl::neutrino_coupling(coupling)));
-        else if (meson == 5122) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, hnl::neutrino_coupling(coupling), meson));
-        else pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, hnl::neutrino_coupling(coupling), meson));
+        if (meson == 15) pythia.addResonancePtr(std::make_shared<hnl::TauResonance>(pythia, neutrino_coupling));
+        else if (meson == 5122) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, neutrino_coupling, meson));
+        else pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, neutrino_coupling, meson));
     }
     auto decays = std::make_shared<hnl::MesonDecays>(pythia, mesons);
     decays->force_tau = mode == 3;

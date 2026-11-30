@@ -42,6 +42,15 @@ inline auto neutrino_coupling = [](double factor) {
     };
 };
 
+// one HNL (id) mixing with nu_e, nu_mu and nu_tau with |U_e|^2, |U_mu|^2 and |U_tau|^2; the other HNLs do not mix
+inline auto mixing(int id, double U_e2, double U_mu2, double U_tau2) {
+    return [=](int id_heavy, int id_light) -> double {
+        if (id_heavy != id || !is_light_neutrino(std::abs(id_light))) return 0;
+        auto light = std::abs(id_light);
+        return light == 12 ? U_e2 : light == 14 ? U_mu2 : U_tau2;
+    };
+}
+
 inline std::vector<int> heavy_neutral_leptons() {
     return {heavy_neutral_electron, heavy_neutral_muon, heavy_neutral_tau};
 }

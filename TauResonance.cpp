@@ -86,14 +86,15 @@ bool TauResonance::initBSM() {
     return true;
 }
 
-// tau- -> N pi-, N K-, N rho-, N K*-, N l- nubar_l for the HNL mixing with nu_tau, tau- -> nu_tau l- N for those mixing
-// with nu_e or nu_mu; channels of HNLs without that mixing get zero width
+// for each HNL: tau- -> N pi-, N K-, N rho-, N K*-, N l- nubar_l through its mixing with nu_tau, tau- -> nu_tau l- N
+// through its mixing with nu_e or nu_mu; channels without the mixing get zero width
 bool TauResonance::allowCalc() {
     if (channels_added) return true; // init() runs in the constructor of Pythia's resonance list and in pythia.init()
-    for (auto meson : {211, 321, 213, 323}) particlePtr->addChannel(1, 0., 0, heavy_neutral_tau, -meson);
-    for (auto lepton : {11, 13}) particlePtr->addChannel(1, 0., 0, heavy_neutral_tau, lepton, -(lepton + 1));
-    particlePtr->addChannel(1, 0., 0, 16, 11, heavy_neutral_electron);
-    particlePtr->addChannel(1, 0., 0, 16, 13, heavy_neutral_muon);
+    for (auto neutrino : heavy_neutral_leptons()) {
+        for (auto meson : {211, 321, 213, 323}) particlePtr->addChannel(1, 0., 0, neutrino, -meson);
+        for (auto lepton : {11, 13}) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -(lepton + 1));
+        for (auto lepton : {11, 13}) particlePtr->addChannel(1, 0., 0, 16, lepton, neutrino);
+    }
     channels_added = true;
     return true;
 }

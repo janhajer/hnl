@@ -46,9 +46,10 @@ Validation against counting the HNLs of events in which the parents decay as in 
 
 ## HNLs from B mesons
 
-`b-mesons <m_N> <|U|^2> <events> <mode> [seed] [e|mu|tau]` (`main-b-mesons.cpp`; mode 0: SM branching ratios, 1: all B into HNLs, 2: one B per event into HNLs, 3: every tau into HNLs with all hadrons decaying as in the SM; the last argument is the neutrino the HNL mixes with, mu by default) shows the setup:
+`b-mesons <m_N> <|U|^2> <events> <mode> [seed] [e|mu|tau|x_e:x_mu:x_tau]` (`main-b-mesons.cpp`; mode 0: SM branching ratios, 1: all B into HNLs, 2: one B per event into HNLs, 3: every tau into HNLs with all hadrons decaying as in the SM; the last argument is the neutrino the HNL mixes with, mu by default, or the ratios |U_e|^2 : |U_mu|^2 : |U_tau|^2, e.g. 0:1:1, of an HNL mixing with several neutrinos, |U|^2 being their sum; that HNL is `nu_Rtau`, 9900016) shows the setup:
 
 * `NeutrinoResonance`: HNL mass, widths and decays (Majorana by default),
+* the mixing, a function of the HNL and the light neutrino passed to all resonances: `neutrino_coupling(|U|^2)` lets each of the three HNLs mix only with its own flavour, `mixing(id, |U_e|^2, |U_mu|^2, |U_tau|^2)` lets the HNL `id` mix with all three. Every partial width is proportional to the |U_alpha|^2 of its lepton flavour, so those of an HNL mixing with several neutrinos are the sums over the flavours (`tests/mixing.cpp`),
 * `MesonResonance` for each meson: HNL channels added to its decay table, widths from arXiv:1805.08567 with the inputs below,
 * `MesonDecays`: decay handler that generates the HNL channels with the matrix element instead of phase space.
 * `BaryonResonance`: Lambda_b -> Lambda_c l N with the lattice QCD form factors of arXiv:1503.01421; |M|^2 from Dirac traces, for any lepton and HNL masses. In the SM limit it gives their Gamma / |V_cb|^2 for e, mu and tau (21.5, 21.5, 7.15 ps^-1).
