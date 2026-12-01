@@ -80,8 +80,9 @@ bool MesonResonance::can_three_body(int meson) {
     if (meson == B_0 || meson == B_star_0 || meson == B_s || meson == B_s_star) return idRes == B_c; // B_c -> B(*)0, B_s(*)0 (c -> d, s)
     if (idRes == B_c) return meson == D_0 || meson == D_star_0; // B_c -> D(*)0 (bbar -> ubar)
     if (idRes == meson) return false;
-    if (idRes == J_psi) return false;
-    if (idRes == D_plus && meson == rho_plus) return false;
+    if (is_vector_quarkonium(idRes) || idRes == pi_plus) return false; // pi+ -> pi0 l N: 4.6 MeV of phase space
+    if (idRes == K_L || idRes == K_S) return meson == pi_plus; // only K -> pi
+    if (idRes == D_plus && (meson == rho_plus || meson == D_0)) return false; // D+ -> D0: 4.8 MeV, no form factors
     if (idRes == D_s && meson == K_star_plus) return false;
     if (idRes == D_s && meson == D_0) return false;
     if (is_eta(meson)) return idRes == D_plus || idRes == D_s || idRes == B_plus; // d dbar, s sbar, u ubar content

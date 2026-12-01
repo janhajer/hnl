@@ -67,8 +67,9 @@ int main(int argc, char** argv) {
         pythia.readString("Random:seed = " + arguments.at(4));
     }
     using namespace hnl::pdg;
-    std::vector<int> mesons{B_0, B_plus, B_s, B_c, Lambda_b}; // Lambda_b -> Lambda_c l N
-    if (mode == 0 || mode == 3) mesons.push_back(tau); // tau -> N X
+    // mode 3: only the taus have HNL channels, all hadrons decay as in the SM
+    auto mesons = mode == 3 ? std::vector<int>{tau} : std::vector<int>{B_0, B_plus, B_s, B_c, Lambda_b}; // Lambda_b -> Lambda_c l N
+    if (mode == 0) mesons.push_back(tau); // tau -> N X
     std::function<double (int, int)> neutrino_coupling = hnl::neutrino_coupling(coupling);
     if (mixed) {
         double sum = ratios[0] + ratios[1] + ratios[2];
@@ -85,17 +86,26 @@ int main(int argc, char** argv) {
     pythia.setDecayPtr(decays);
     if (!pythia.init()) return 1;
 
-    std::map<int, double> branching_ratio; // into HNLs
+    std::map<int, double> branching_ratio; // into HNLs, of the parents that have such decays at this mass
     for (auto meson : mesons) {
         auto& entry = *pythia.particleData.particleDataEntryPtr(meson);
+        double ratio = 0.;
         hnl::for_each(entry, [&](Pythia8::DecayChannel& channel) {
-            if (hnl::has_neutrino(channel)) branching_ratio[meson] += channel.bRatio();
-            else if (mode == 1) channel.onMode(0);
+            if (hnl::has_neutrino(channel)) ratio += channel.bRatio();
+        });
+        hnl::print("BR(", meson, "-> N X) =", ratio);
+        if (ratio <= 0.) continue;
+        branching_ratio[meson] = ratio;
+        if (mode == 1) hnl::for_each(entry, [](Pythia8::DecayChannel& channel) {
+            if (!hnl::has_neutrino(channel)) channel.onMode(0);
         });
         if (mode == 2) entry.setMayDecay(false); // decayed after the choice below
-        hnl::print("BR(", meson, "-> N X) =", branching_ratio[meson]);
     }
-    if (mode == 3 && branching_ratio[15] <= 0.) {
+    if ((mode == 1 || mode == 2) && branching_ratio.empty()) {
+        hnl::print("no b hadron -> N X for this mass and flavour");
+        return 1;
+    }
+    if (mode == 3 && !branching_ratio.count(tau)) {
         hnl::print("no tau -> N X for this mass and flavour");
         return 1;
     }
@@ -111,18 +121,18 @@ int main(int argc, char** argv) {
                 sum += branching_ratio[pythia.event[line].idAbs()];
                 candidates.emplace_back(line, sum);
             }
-            if (candidates.empty()) continue;
+            if (candidates.empty()) continue; // only parents with HNL channels are candidates, so sum > 0
             double pick = sum * pythia.rndm.flat();
             for (auto [line, cumulative] : candidates) if (pick < cumulative) {
                 decays->forced = line;
                 break;
             }
-            for (auto meson : mesons) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(true);
+            for (auto const& [meson, ratio] : branching_ratio) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(true);
             std::vector<std::pair<int, double>> decayed; // forceHadronLevel() draws the lifetimes of all hadrons again: keep those of the decayed ones, whose daughters start at their decay vertices
             for (int line = 0; line < pythia.event.size(); ++line) if (!pythia.event[line].isFinal()) decayed.emplace_back(line, pythia.event[line].tau());
             pythia.forceHadronLevel(false); // moreDecays() can hang on HNL decays into quarks
             for (auto [line, tau] : decayed) pythia.event[line].tau(tau);
-            for (auto meson : mesons) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false);
+            for (auto const& [meson, ratio] : branching_ratio) pythia.particleData.particleDataEntryPtr(meson)->setMayDecay(false);
         }
         for (int line = 0; line < pythia.event.size(); ++line) {
             auto const& particle = pythia.event[line];

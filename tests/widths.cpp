@@ -356,3 +356,23 @@ TEST_CASE("V - A in P -> V l N: the lepton is harder than a light HNL in b decay
         CHECK((E_l > E_N) == c.lepton_harder);
     }
 }
+
+TEST_CASE("no HNL channels into mesons that the parent cannot decay into", "[widths]") {
+    using namespace hnl::pdg;
+    struct Forbidden { int from, to; };
+    for (auto [from, to] : {Forbidden{pi_plus, pi_0}, Forbidden{K_L, K_plus}, Forbidden{K_S, K_plus}, Forbidden{D_plus, D_0}, Forbidden{Upsilon, B_plus}}) {
+        INFO(from << " -> " << to);
+        Pythia8::Pythia pythia(hnl::xml_dir(), false);
+        hnl::set_pythia_branching_ratios(pythia);
+        pythia.readString("Print:quiet = on");
+        for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, 1e-4);
+        pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, hnl::neutrino_coupling(1.), from));
+        pythia.init();
+        auto const& particle = *pythia.particleData.particleDataEntryPtr(from);
+        for (int i = 0; i < particle.sizeChannels(); ++i) {
+            auto const& channel = particle.channel(i);
+            if (!hnl::has_neutrino(channel)) continue;
+            for (int j = 0; j < channel.multiplicity(); ++j) CHECK(std::abs(channel.product(j)) != to);
+        }
+    }
+}
