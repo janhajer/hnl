@@ -276,25 +276,46 @@ std::array<double, 4> B_c_heavy_star(int id_to, double q2) {
     return {V, A0, A1, A2};
 }
 
+template <typename Numerator>
+double a2_from_numerator(double t_plus, double t_minus, double q2, Numerator const& numerator) {
+    if (std::abs(t_minus - q2) > 1e-3) return numerator(q2) / ((t_plus - q2) * (t_minus - q2));
+    // removable 0/0 at q^2 = t_-: N(t_-) = 0, so expand N(q^2) / (t_- - q^2) around t_-
+    double const h = 1e-4;
+    auto n_plus = numerator(t_minus + h), n_minus = numerator(t_minus - h);
+    auto slope = (n_plus - n_minus) / (2. * h), curv = (n_plus + n_minus) / sqr(h);
+    return -(slope + 0.5 * curv * (q2 - t_minus)) / (t_plus - q2);
+}
+
 // --- B -> rho, B_s -> K*: light-cone sum rules of Bharucha, Straub, Zwicky (BSZ, arXiv:1503.05534), eqs. (15)-(16):
 //     F = 1 / (1 - q^2/m_R^2) sum_k alpha_k [z(q^2) - z(0)]^k with t_+- = (m_B +- m_V)^2 and the optimal t_0;
 //     poles of table 3 (b -> d column, the resonances of the b u current). They give A_12 instead of A_2.
 struct BSZ {
     double m_B, m_V;
     std::array<double, 3> A0, A1, A12, V;
+    BSZ(double m_B_, double m_V_, std::array<double, 3> A0_, std::array<double, 3> A1_, std::array<double, 3> A12_, std::array<double, 3> V_)
+        : m_B(m_B_), m_V(m_V_), A0(A0_), A1(A1_), A12(A12_), V(V_) {
+        // enforce A_12(t_-) = (m_B^2 - m_V^2) / (8 m_B m_V) A_1(t_-) so A_2 has no 1/lambda pole at t_- when m_V is off-shell
+        auto t_plus = sqr(m_B + m_V), t_minus = sqr(m_B - m_V);
+        auto t_0 = t_0_optimal(t_plus, t_minus);
+        auto dz = z_map(t_minus, t_plus, t_0) - z_map(0., t_plus, t_0);
+        auto a1_tm = A1[0] + A1[1] * dz + A1[2] * sqr(dz);
+        auto target = (sqr(m_B) - sqr(m_V)) / (8. * m_B * m_V) * a1_tm;
+        A12[2] = (target - A12[0] - A12[1] * dz) / sqr(dz);
+    }
     double F(std::array<double, 3> const& alpha, double q2, double m_R) const {
         auto t_plus = sqr(m_B + m_V);
         auto t_0 = t_0_optimal(t_plus, sqr(m_B - m_V));
         auto dz = z_map(q2, t_plus, t_0) - z_map(0., t_plus, t_0);
         return pole(q2, m_R) * (alpha[0] + alpha[1] * dz + alpha[2] * sqr(dz));
     }
+    double a2_numerator(double q2) const {
+        return sqr(m_B + m_V) * (sqr(m_B) - sqr(m_V) - q2) * F(A1, q2, 5.724)
+               - 16. * m_B * sqr(m_V) * (m_B + m_V) * F(A12, q2, 5.724);
+    }
     std::array<double, 4> operator()(double q2) const {
-        auto a1 = F(A1, q2, 5.724);
-        auto a12 = F(A12, q2, 5.724);
         // A_12 = ((m_B + m_V)^2 (m_B^2 - m_V^2 - q^2) A_1 - lambda A_2) / (16 m_B m_V^2 (m_B + m_V)), eq. (4) of BSZ
-        auto lambda = (sqr(m_B + m_V) - q2) * (sqr(m_B - m_V) - q2);
-        auto a2 = (sqr(m_B + m_V) * (sqr(m_B) - sqr(m_V) - q2) * a1 - 16. * m_B * sqr(m_V) * (m_B + m_V) * a12) / lambda;
-        return {F(V, q2, 5.325), F(A0, q2, 5.279), a1, a2};
+        auto a2 = a2_from_numerator(sqr(m_B + m_V), sqr(m_B - m_V), q2, [&](double x) { return a2_numerator(x); });
+        return {F(V, q2, 5.325), F(A0, q2, 5.279), F(A1, q2, 5.724), a2};
     }
 };
 
@@ -387,12 +408,14 @@ struct BGL {
         auto zq = z(q2);
         return series(a_F2, zq) / blaschke(zq, poles_0m) / phi_F2(zq);
     }
-    std::array<double, 4> operator()(double q2) const {
+    double a2_numerator(double q2) const {
         auto a1 = f(q2) / (m_B + m_V);
+        return (m_B + m_V) * ((m_B + m_V) * (sqr(m_B) - sqr(m_V) - q2) * a1 - 2. * m_V * F_1(q2));
+    }
+    std::array<double, 4> operator()(double q2) const {
         // F_1 = ((m_B + m_V) (m_B^2 - m_V^2 - q^2) A_1 - lambda A_2 / (m_B + m_V)) / (2 m_V)
-        auto lambda = (sqr(m_B + m_V) - q2) * (sqr(m_B - m_V) - q2);
-        auto a2 = (m_B + m_V) * ((m_B + m_V) * (sqr(m_B) - sqr(m_V) - q2) * a1 - 2. * m_V * F_1(q2)) / lambda;
-        return {g(q2) * (m_B + m_V) / 2., F_2(q2) / 2., a1, a2};
+        auto a2 = a2_from_numerator(sqr(m_B + m_V), sqr(m_B - m_V), q2, [&](double x) { return a2_numerator(x); });
+        return {g(q2) * (m_B + m_V) / 2., F_2(q2) / 2., f(q2) / (m_B + m_V), a2};
     }
 };
 
