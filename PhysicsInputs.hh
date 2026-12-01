@@ -31,23 +31,29 @@ inline bool is_semitauonic(Pythia8::DecayChannel& channel) { // tau+ nu_tau X
 }
 
 // Sets the listed channels of a particle to measured branching ratios, scales its other tau+ nu_tau X channels so that
-// all of them add up to the measured inclusive one (if given), and the remaining channels so that everything adds up
-// to one. Running it again changes nothing.
+// all of them add up to the measured inclusive one (if given), and the remaining channels so that everything open for the
+// particle (onMode 1 or 2; Pythia also carries antiparticle-only channels with onMode 3) adds up to one. Running it again
+// changes nothing.
 inline void set_tau_branching_ratios(Pythia8::ParticleData& particle_data, int id,
                                      std::vector<std::pair<std::vector<int>, double>> const& measured, double inclusive = 0.) {
     auto entry = particle_data.particleDataEntryPtr(id);
-    enum class Kind {listed, tau, other};
+    enum class Kind {ignored, listed, tau, other};
     std::vector<Kind> kinds;
     double listed = 0., tau = 0., other = 0.;
     for (int i = 0; i < entry->sizeChannels(); ++i) {
         auto& channel = entry->channel(i);
+        if (channel.onMode() == 0) {
+            kinds.push_back(Kind::ignored);
+            continue;
+        }
         auto found = std::find_if(measured.begin(), measured.end(), [&](auto const& m) { return has_products(channel, m.first); });
         if (found != measured.end()) channel.bRatio(found->second);
         kinds.push_back(found != measured.end() ? Kind::listed : is_semitauonic(channel) ? Kind::tau : Kind::other);
-        (kinds.back() == Kind::listed ? listed : kinds.back() == Kind::tau ? tau : other) += channel.bRatio();
+        if (channel.onMode() == 1 || channel.onMode() == 2)
+            (kinds.back() == Kind::listed ? listed : kinds.back() == Kind::tau ? tau : other) += channel.bRatio();
     }
     double tau_scale = inclusive > 0. && tau > 0. ? std::max(0., inclusive - listed) / tau : 1.;
-    double other_scale = (1. - listed - tau * tau_scale) / other;
+    double other_scale = other > 0. ? (1. - listed - tau * tau_scale) / other : 1.;
     for (int i = 0; i < entry->sizeChannels(); ++i) {
         if (kinds[i] == Kind::tau) entry->channel(i).rescaleBR(tau_scale);
         if (kinds[i] == Kind::other) entry->channel(i).rescaleBR(other_scale);
