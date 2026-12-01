@@ -84,7 +84,7 @@ bool MesonResonance::can_three_body(int meson) {
     if (idRes == D_plus && meson == rho_plus) return false;
     if (idRes == D_s && meson == K_star_plus) return false;
     if (idRes == D_s && meson == D_0) return false;
-    if (meson == eta || meson == eta_prime) return idRes == D_plus || idRes == D_s || idRes == B_plus; // d dbar, s sbar, u ubar content
+    if (is_eta(meson)) return idRes == D_plus || idRes == D_s || idRes == B_plus; // d dbar, s sbar, u ubar content
     if (meson == omega) return idRes == D_plus || idRes == B_plus; // D+, B+ -> omega
     if (meson == phi) return idRes == D_s; // D_s -> phi
     if (idRes == D_plus && meson == rho_0) return true; // D+ -> rho0 (d dbar)
@@ -139,7 +139,7 @@ void MesonResonance::add_two_body() {
     if (!can_two_body()) return;
     // J/psi and Upsilon -> N nubar through the neutral current, charged mesons -> N l+
     bool onium = is_vector_quarkonium(idRes);
-    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, onium ? -(lepton + 1) : -lepton);
+    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, onium ? -neutrino_of(lepton) : -lepton);
 }
 
 void MesonResonance::add_three_body(int meson) {
@@ -249,9 +249,9 @@ auto get_down_type(std::array<int, 4> const& quarks) {
 
 double MesonResonance::CKM2(int id_1, int id_2) {
     using namespace pdg;
-    if (id_1 == D_s && (id_2 == eta || id_2 == eta_prime)) return coupSMPtr->V2CKMid(charm, strange); // the s sbar content is in the form factor
-    if (id_1 == D_plus && (id_2 == eta || id_2 == eta_prime || id_2 == omega)) return coupSMPtr->V2CKMid(charm, down);
-    if (id_1 == B_plus && (id_2 == eta || id_2 == eta_prime || id_2 == omega)) return coupSMPtr->V2CKMid(up, bottom);
+    if (id_1 == D_s && is_eta(id_2)) return coupSMPtr->V2CKMid(charm, strange); // the s sbar content is in the form factor
+    if (id_1 == D_plus && (is_eta(id_2) || id_2 == omega)) return coupSMPtr->V2CKMid(charm, down);
+    if (id_1 == B_plus && (is_eta(id_2) || id_2 == omega)) return coupSMPtr->V2CKMid(up, bottom);
     auto pair_1 = quarks(id_1);
     auto pair_2 = quarks(id_2);
     auto up_quark = get_up_type({pair_1.first, pair_1.second, pair_2.first, pair_2.second});
@@ -293,7 +293,7 @@ void MesonResonance::calcWidth(bool test) {
         return;
     }
     auto id_lep = mult == 2 ? id2Abs : id3Abs;
-    auto id_light = is_light_neutrino(id_lep) ? id_lep : id_lep + 1; // the light neutrino of the mixing
+    auto id_light = is_light_neutrino(id_lep) ? id_lep : neutrino_of(id_lep); // the light neutrino of the mixing
     preFac = neutrino_coupling(id1Abs, id_light) * sqr(coupSMPtr->GF()) * Pythia8::pow3(mHat) / 8. / M_PI;
     if (debug) print("preFac", preFac, neutrino_coupling(id1Abs, id_light), sqr(coupSMPtr->GF()), Pythia8::pow3(mHat));
     widNow = 0.;
@@ -440,6 +440,26 @@ std::vector<int> neutral_current_mesons(int quark) {
     }
 }
 
+// all neutral-current mesons
+std::vector<int> neutral_current_mesons() {
+    std::vector<int> result;
+    for (auto quark : {pdg::down, pdg::strange, pdg::charm}) for (auto meson : neutral_current_mesons(quark)) result.push_back(meson);
+    return result;
+}
+
+// The quark currents of HNL decays, without the top, which does not hadronise: the {up, down} pairs of the charged
+// current and the quarks of the neutral one
+std::vector<std::pair<int, int>> charged_currents() {
+    std::vector<std::pair<int, int>> result;
+    for (auto up : {pdg::up, pdg::charm}) for (auto down : {pdg::down, pdg::strange, pdg::bottom}) result.emplace_back(up, down);
+    return result;
+}
+
+std::vector<int> neutral_currents() {
+    using namespace pdg;
+    return {down, up, strange, charm, bottom};
+}
+
 // Lightest hadronic mass [GeV] of the states that the mesons of a current do not cover. Light currents: tau spectral
 // functions are saturated by pi, pi pi and 3 pi below about 1 GeV; s sbar by the phi below about 1.5 GeV; heavy
 // currents: D pi, D K, B pi, B_c pi and D Dbar, B Bbar thresholds.
@@ -483,7 +503,7 @@ double NeutrinoResonance::width_charged_meson(int lepton, int meson) {
     auto x_h = sqr(m_h / mHat);
     auto [up, down] = current_of(meson);
     auto width = sqr(coupSMPtr->GF() * decay_constant(meson)) * CKM2(up, down) * Pythia8::pow3(mHat) / 16. / M_PI
-        * std::sqrt(lambda(1., x_h, x_l)) * coupling(lepton + 1);
+        * std::sqrt(lambda(1., x_h, x_l)) * coupling(neutrino_of(lepton));
     if (spin_one(meson)) return width / sqr(m_h) * (sqr(1. - x_l) + x_h * (1. + x_l) - 2. * sqr(x_h));
     return width * (sqr(1. - x_l) - x_h * (1. + x_l));
 }
@@ -501,7 +521,7 @@ double NeutrinoResonance::width_neutral_meson(int neutrino, int meson) {
 // N -> l_alpha- U Dbar: quarks with N_c |V|^2 and the QCD factor, or leptons U = nu_beta, D = l_beta
 double NeutrinoResonance::width_charged_fermions(int lepton, int up, int down) {
     if (mHat <= get_mass(lepton) + get_mass(up) + get_mass(down)) return 0.;
-    auto width = sqr(coupSMPtr->GF()) * Pythia8::pow5(mHat) / 192. / Pythia8::pow3(M_PI) * coupling(lepton + 1)
+    auto width = sqr(coupSMPtr->GF()) * Pythia8::pow5(mHat) / 192. / Pythia8::pow3(M_PI) * coupling(neutrino_of(lepton))
         * three_body_width.get_width(idRes, lepton, up, down);
     return is_quark(up) ? width * 3. * CKM2(up, down) * qcd_factor() : width;
 }
@@ -545,8 +565,8 @@ bool NeutrinoResonance::allowCalc() {
     mHat = particlePtr->m0(); // init() sets it only after allowCalc()
     particlePtr->clearChannels();
     for (auto lepton : charge_leptons()) {
-        for (auto lepton_2 : charge_leptons()) if (lepton_2 != lepton) particlePtr->addChannel(1, 0., 94, -lepton_2, lepton_2 + 1, lepton);
-        for (auto up : {pdg::up, pdg::charm}) for (auto down : down_type()) {
+        for (auto lepton_2 : charge_leptons()) if (lepton_2 != lepton) particlePtr->addChannel(1, 0., 94, -lepton_2, neutrino_of(lepton_2), lepton);
+        for (auto [up, down] : charged_currents()) {
             for (auto meson : charged_current_mesons(up, down)) particlePtr->addChannel(1, 0., 0, lepton, meson);
             particlePtr->addChannel(1, 0., 94, -down, up, lepton);
         }
@@ -554,8 +574,8 @@ bool NeutrinoResonance::allowCalc() {
     for (auto neutrino : neutral_leptons()) {
         for (auto neutrino_2 : neutral_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, neutrino_2, -neutrino_2);
         for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -lepton);
-        for (auto quark : {pdg::down, pdg::strange, pdg::charm}) for (auto meson : neutral_current_mesons(quark)) particlePtr->addChannel(1, 0., 0, neutrino, meson);
-        for (auto quark : {pdg::down, pdg::up, pdg::strange, pdg::charm, pdg::bottom}) particlePtr->addChannel(1, 0., 93, neutrino, quark, -quark);
+        for (auto meson : neutral_current_mesons()) particlePtr->addChannel(1, 0., 0, neutrino, meson);
+        for (auto quark : neutral_currents()) particlePtr->addChannel(1, 0., 93, neutrino, quark, -quark);
     }
     if (majorana) add_charge_conjugates();
     return true;
@@ -585,7 +605,7 @@ double NeutrinoResonance::CKM2(int up, int down) {
 }
 
 double NeutrinoResonance::Cf1(int neutrino, int fermion) {
-    double first = is_quark(fermion) ? (is_up_type(fermion) ? 2. : 1.) / 3. : (fermion + 1 == neutrino ? -1 : 1);
+    double first = is_quark(fermion) ? (is_up_type(fermion) ? 2. : 1.) / 3. : (neutrino_of(fermion) == neutrino ? -1 : 1);
     double second = is_quark(fermion) ? (is_up_type(fermion) ? 4. : 1.) / 9. : 1.;
     return 1. / 4. * (1. - 4. * first * coupSMPtr->sin2thetaW() + 8. * second * sqr(coupSMPtr->sin2thetaW()));
 }
@@ -593,7 +613,7 @@ double NeutrinoResonance::Cf1(int neutrino, int fermion) {
 double NeutrinoResonance::Cf2(int neutrino, int fermion) {
     double first = is_quark(fermion) ? (is_up_type(fermion) ? 1. : 1. / 2.) / 3. : 1. / 2.;
     double second = is_quark(fermion) ? (is_up_type(fermion) ? 4. : 2.) / 3. : 2.;
-    double third = is_quark(fermion) ? 1. : (fermion + 1 == neutrino ? -1. : 1.);
+    double third = is_quark(fermion) ? 1. : (neutrino_of(fermion) == neutrino ? -1. : 1.);
     return first * coupSMPtr->sin2thetaW() * (second * coupSMPtr->sin2thetaW() - third);
 }
 

@@ -289,7 +289,7 @@ void BaryonResonance::calcWidth(bool) {
         return;
     }
     int neutrino = std::abs(channel.product(0)), lepton = std::abs(channel.product(1)), baryon = std::abs(channel.product(2));
-    double coupling = neutrino_coupling(neutrino, lepton + 1);
+    double coupling = neutrino_coupling(neutrino, neutrino_of(lepton));
     widNow = 0.;
     if (coupling <= 0.) return;
     double m_from = particleDataPtr->m0(idRes), m_to = particleDataPtr->m0(baryon), m_l = particleDataPtr->m0(lepton), m_N = particleDataPtr->m0(neutrino);

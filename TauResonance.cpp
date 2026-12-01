@@ -100,7 +100,7 @@ bool TauResonance::allowCalc() {
     if (channels_added) return true; // init() runs in the constructor of Pythia's resonance list and in pythia.init()
     for (auto neutrino : heavy_neutral_leptons()) {
         for (auto meson : {pdg::pi_plus, pdg::K_plus, pdg::rho_plus, pdg::K_star_plus}) particlePtr->addChannel(1, 0., 0, neutrino, -meson);
-        for (auto lepton : {pdg::electron, pdg::muon}) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -(lepton + 1));
+        for (auto lepton : {pdg::electron, pdg::muon}) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -neutrino_of(lepton));
         for (auto lepton : {pdg::electron, pdg::muon}) particlePtr->addChannel(1, 0., 0, pdg::nu_tau, lepton, neutrino);
     }
     channels_added = true;
@@ -129,7 +129,7 @@ void TauResonance::calcWidth(bool) {
         widNow = G_F2 * coupling * tau_leptonic_width(m_tau, particleDataPtr->m0(neutrino), particleDataPtr->m0(lepton), 0.);
     } else { // nu_tau l N
         int lepton = channel.product(1), neutrino = channel.product(2);
-        double coupling = neutrino_coupling(neutrino, lepton + 1);
+        double coupling = neutrino_coupling(neutrino, neutrino_of(lepton));
         if (coupling <= 0.) return;
         widNow = G_F2 * coupling * tau_leptonic_width(m_tau, 0., particleDataPtr->m0(lepton), particleDataPtr->m0(neutrino));
     }

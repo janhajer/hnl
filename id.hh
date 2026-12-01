@@ -50,6 +50,11 @@ inline bool is_light_neutrino(int id) {
     return is_lepton(id) && id % 2 == 0;
 }
 
+// the neutrino of the flavour of a charged lepton
+inline int neutrino_of(int charged_lepton) {
+    return charged_lepton + 1;
+}
+
 inline auto neutrino_coupling = [](double factor) {
     return [factor](int id_heavy, int id_light) -> double {
         if (!is_heavy_neutral_lepton(id_heavy)) {
