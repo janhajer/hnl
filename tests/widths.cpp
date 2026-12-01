@@ -10,6 +10,7 @@
 
 #include "BaryonDecays.hh"
 #include "FormFactors.hh"
+#include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "pythia.hh"
 
@@ -189,6 +190,54 @@ TEST_CASE("Lambda_b -> Lambda_c l nu reproduces Detmold, Lehner, Meinel", "[widt
     };
     CHECK_THAT(width(0.000511), WithinRel(21.5, 1e-2));
     CHECK_THAT(width(1.77686), WithinRel(7.15, 1e-2));
+}
+
+TEST_CASE("Lambda_c -> Lambda l nu reproduces Meinel and the measured branching ratios", "[widths]") {
+    // Gamma / |V_cs|^2 = 0.2007 (e) and 0.1945 (mu) ps^-1, arXiv:1611.09696
+    auto width = [](double m_l) {
+        return sqr(1.1663788e-5) * hnl::lambda_c_width(2.28646, 1.115683, m_l, 0.) / hbar * 1e-12;
+    };
+    CHECK_THAT(width(0.000511), WithinRel(0.2007, 1e-2));
+    CHECK_THAT(width(0.105658), WithinRel(0.1945, 1e-2));
+    // BaryonResonance against PDG 2025, 3.56(13) % (e) and 3.48(17) % (mu); the lattice rates are 7 % (e) and 6 % (mu) above
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_pythia_branching_ratios(pythia);
+    pythia.readString("Print:quiet = on");
+    for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, 1e-4);
+    auto tau0 = pythia.particleData.tau0(4122);
+    pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, hnl::neutrino_coupling(1.), 4122));
+    pythia.init();
+    auto const& particle = *pythia.particleData.particleDataEntryPtr(4122);
+    double e = 0., mu = 0.;
+    for (int i = 0; i < particle.sizeChannels(); ++i) {
+        auto const& channel = particle.channel(i);
+        if (!hnl::has_neutrino(channel)) continue;
+        CHECK(pythia.particleData.charge(channel.product(1)) + pythia.particleData.charge(channel.product(2)) == 1.);
+        if (channel.product(0) == hnl::heavy_neutral_electron && channel.product(1) == -11) e = channel.bRatio() * particle.mWidth();
+        if (channel.product(0) == hnl::heavy_neutral_muon && channel.product(1) == -13) mu = channel.bRatio() * particle.mWidth();
+    }
+    CHECK_THAT(e / hnl::tau_to_Gamma(tau0), WithinRel(0.0356, 0.12));
+    CHECK_THAT(mu / hnl::tau_to_Gamma(tau0), WithinRel(0.0348, 0.12));
+}
+
+TEST_CASE("V - A in baryon decays: the lepton is harder than a light HNL in Lambda_b, softer in Lambda_c decays", "[decays]") {
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_pythia_init_quiet(pythia);
+    pythia.readString("ProcessLevel:all = off");
+    pythia.readString("Print:quiet = on");
+    pythia.init();
+    for (auto [from, to] : {std::pair{5122, 4122}, std::pair{4122, 3122}}) {
+        hnl::MesonDecays decays(pythia, {from});
+        double m = pythia.particleData.m0(from), m_to = pythia.particleData.m0(to), E_l = 0., E_N = 0.;
+        Pythia8::Vec4 p_to, k_l, k_N;
+        for (int i = 0; i < 20000; ++i) {
+            decays.three_body(from, to, m, m_to, 0.000511, 0.001, p_to, k_l, k_N);
+            E_l += k_l.e();
+            E_N += k_N.e();
+        }
+        INFO(from << " -> " << to << ": <E_l> " << E_l / 20000 << ", <E_N> " << E_N / 20000);
+        CHECK((E_l > E_N) == (from == 5122));
+    }
 }
 
 TEST_CASE("B -> D(*) l N approaches its zero-recoil limit at the kinematic end point", "[widths]") {
