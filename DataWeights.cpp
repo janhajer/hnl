@@ -1,36 +1,41 @@
 #include <cmath>
 
 #include "DataWeights.hh"
+#include "id.hh"
 
 namespace hnl {
 
 namespace {
 
 bool is_weak_b_hadron(int id) {
-    return id == 511 || id == 521 || id == 531 || id == 541 || id == 5122 || id == 5132 || id == 5232 || id == 5332;
+    using namespace pdg;
+    return id == B_0 || id == B_plus || id == B_s || id == B_c || id == Lambda_b || id == Xi_b_minus || id == Xi_b_0 || id == Omega_b;
 }
 
 bool is_weak_c_hadron(int id) {
-    return id == 411 || id == 421 || id == 431 || id == 4122 || id == 4132 || id == 4232 || id == 4332;
+    using namespace pdg;
+    return id == D_plus || id == D_0 || id == D_s || id == Lambda_c || id == Xi_c_0 || id == Xi_c_plus || id == Omega_c;
 }
 
 double b_weight(int id, double pT) {
+    using namespace pdg;
     double const sigma = 1. / 1.47;
     switch (id) {
-        case 511 : case 521 : return 0.57;
-        case 531 : return 0.61;
-        case 541 : return 1.5;
-        case 5122 : return 0.57 / 0.044 * (0.0793 + std::exp(-1.022 - 0.107 * pT));
+        case B_0 : case B_plus : return 0.57;
+        case B_s : return 0.61;
+        case B_c : return 1.5;
+        case Lambda_b : return 0.57 / 0.044 * (0.0793 + std::exp(-1.022 - 0.107 * pT));
         default : return sigma;
     }
 }
 
 double c_weight(int id) {
+    using namespace pdg;
     switch (id) {
-        case 421 : return 1.03;
-        case 411 : return 0.89;
-        case 431 : return 0.97;
-        case 4122 : return 7.3;
+        case D_0 : return 1.03;
+        case D_plus : return 0.89;
+        case D_s : return 0.97;
+        case Lambda_c : return 7.3;
         default : return 1.;
     }
 }

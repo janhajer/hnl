@@ -9,13 +9,37 @@
 
 namespace hnl {
 
-const int heavy_neutral_electron = 9900012;
-const int heavy_neutral_muon = 9900014;
-const int heavy_neutral_tau = 9900016;
-const int heavy_neutral_lepton = heavy_neutral_tau;
+// PDG Monte Carlo numbers of the particles used here; the antiparticles are the negatives. An unscoped enum, so the
+// names convert to int and work with Pythia, negation and switch.
+namespace pdg {
+enum : int {
+    // quarks
+    down = 1, up = 2, strange = 3, charm = 4, bottom = 5, top = 6,
+    // leptons (electron, muon and tau are the negatively charged ones)
+    electron = 11, nu_e = 12, muon = 13, nu_mu = 14, tau = 15, nu_tau = 16,
+    // heavy neutral leptons, as in Pythia's nu_Re, nu_Rmu and nu_Rtau
+    N_e = 9900012, N_mu = 9900014, N_tau = 9900016,
+    // light pseudoscalar and vector mesons
+    pi_0 = 111, pi_plus = 211, eta = 221, eta_prime = 331,
+    K_L = 130, K_S = 310, K_0 = 311, K_plus = 321,
+    rho_0 = 113, rho_plus = 213, omega = 223, phi = 333, K_star_0 = 313, K_star_plus = 323,
+    a_1_0 = 20113, a_1_plus = 20213,
+    // charm mesons
+    D_plus = 411, D_0 = 421, D_s = 431, D_star_plus = 413, D_star_0 = 423, D_s_star = 433, eta_c = 441, J_psi = 443,
+    // bottom mesons
+    B_0 = 511, B_plus = 521, B_s = 531, B_c = 541, B_star_0 = 513, B_star_plus = 523, B_s_star = 533, B_c_star = 543,
+    Upsilon = 553,
+    // baryons
+    proton = 2212, Lambda = 3122,
+    Lambda_c = 4122, Xi_c_0 = 4132, Xi_c_plus = 4232, Omega_c = 4332,
+    Lambda_b = 5122, Xi_b_minus = 5132, Xi_b_0 = 5232, Omega_b = 5332,
+};
+}
+
+const int heavy_neutral_lepton = pdg::N_tau; // the default HNL
 
 inline bool is_heavy_neutral_lepton(int id) {
-    return id == heavy_neutral_electron || id == heavy_neutral_muon || id == heavy_neutral_tau;
+    return id == pdg::N_e || id == pdg::N_mu || id == pdg::N_tau;
 }
 
 inline bool is_lepton(int id) {
@@ -36,7 +60,7 @@ inline auto neutrino_coupling = [](double factor) {
             print(id_light, "is not a light neutrino");
             return 0;
         }
-        auto id = id_heavy - 9900000 - id_light;
+        auto id = id_heavy - (pdg::N_e - pdg::nu_e) - id_light;
         return id == 0 ? factor : 0; // each HNL mixes only with its own flavour
         // all flavours: return id == 0 || std::abs(id) == 2 || std::abs(id) == 4 ? factor : 0;
     };
@@ -47,34 +71,34 @@ inline auto mixing(int id, double U_e2, double U_mu2, double U_tau2) {
     return [=](int id_heavy, int id_light) -> double {
         if (id_heavy != id || !is_light_neutrino(std::abs(id_light))) return 0;
         auto light = std::abs(id_light);
-        return light == 12 ? U_e2 : light == 14 ? U_mu2 : U_tau2;
+        return light == pdg::nu_e ? U_e2 : light == pdg::nu_mu ? U_mu2 : U_tau2;
     };
 }
 
 inline std::vector<int> heavy_neutral_leptons() {
-    return {heavy_neutral_electron, heavy_neutral_muon, heavy_neutral_tau};
+    return {pdg::N_e, pdg::N_mu, pdg::N_tau};
 }
 
 inline std::string pythia_hnl_name(int hnl) {
     switch (hnl) {
-        case heavy_neutral_electron : return "nu_Re";
-        case heavy_neutral_muon : return "nu_Rmu";
-        case heavy_neutral_tau : return "nu_Rtau";
+        case pdg::N_e : return "nu_Re";
+        case pdg::N_mu : return "nu_Rmu";
+        case pdg::N_tau : return "nu_Rtau";
         default : print("not an hnl");
     }
     return "";
 }
 
 inline std::vector<int> light_neutrinos() {
-    return {12, 14, 16};
+    return {pdg::nu_e, pdg::nu_mu, pdg::nu_tau};
 }
 
 inline std::vector<int> neutral_leptons() {
-    return {12, 14, 16};
+    return light_neutrinos();
 }
 
 inline std::vector<int> charge_leptons() {
-    return {11, 13, 15};
+    return {pdg::electron, pdg::muon, pdg::tau};
 }
 
 inline std::vector<int> leptons() {
@@ -82,11 +106,11 @@ inline std::vector<int> leptons() {
 }
 
 inline std::vector<int> down_type() {
-    return {1, 3, 5};
+    return {pdg::down, pdg::strange, pdg::bottom};
 }
 
 inline std::vector<int> up_type() {
-    return {2, 4, 6};
+    return {pdg::up, pdg::charm, pdg::top};
 }
 
 inline std::vector<int> quarks() {
@@ -117,72 +141,73 @@ inline bool is_meson(int id) {
     return id > 100 && id < 1000;
 }
 
-inline bool is_vector(int id) {
-    return id == 113 || id == 213 || id == 223 || id == 313 || id == 323 || id == 333 || id == 413 || id == 423 || id == 433 || id == 443 || id == 513 || id == 523 || id == 533 || id == 543 || id == 553;
+inline bool is_vector_meson(int id) {
+    using namespace pdg;
+    return id == rho_0 || id == rho_plus || id == omega || id == phi || id == K_star_0 || id == K_star_plus || id == D_star_plus || id == D_star_0 || id == D_s_star || id == J_psi || id == B_star_0 || id == B_star_plus || id == B_s_star || id == B_c_star || id == Upsilon;
 }
 
 inline bool is_B_c_star(int id) {
-    return id == 543;
+    return id == pdg::B_c_star;
 }
 
 inline bool is_B_c(int id) {
-    return id == 541;
+    return id == pdg::B_c;
 }
 
 inline bool is_B_s_star(int id) {
-    return id == 533;
+    return id == pdg::B_s_star;
 }
 
 inline bool is_B_s(int id) {
-    return id == 531;
+    return id == pdg::B_s;
 }
 
 inline bool is_B_star(int id) {
-    return id == 513 || id == 523;
+    return id == pdg::B_star_0 || id == pdg::B_star_plus;
 }
 
 inline bool is_B(int id) {
-    return id == 511 || id == 521;
+    return id == pdg::B_0 || id == pdg::B_plus;
 }
 
 inline bool is_D_s_star(int id) {
-    return id == 433;
+    return id == pdg::D_s_star;
 }
 
 inline bool is_D_s(int id) {
-    return id == 431;
+    return id == pdg::D_s;
 }
 
 inline bool is_D_star(int id) {
-    return id == 413 || id == 423;
+    return id == pdg::D_star_plus || id == pdg::D_star_0;
 }
 
 inline bool is_D(int id) {
-    return id == 411 || id == 421;
+    return id == pdg::D_plus || id == pdg::D_0;
 }
 
 inline bool is_K_star(int id) {
-    return id == 313 || id == 323;
+    return id == pdg::K_star_0 || id == pdg::K_star_plus;
 }
 
 inline bool is_K(int id) {
-    return id == 130 || id == 310 || id == 311 || id == 321;
+    return id == pdg::K_L || id == pdg::K_S || id == pdg::K_0 || id == pdg::K_plus;
 }
 
 inline bool is_rho(int id) {
-    return id == 113 || id == 213;
+    return id == pdg::rho_0 || id == pdg::rho_plus;
 }
 
 inline bool is_pi(int id) {
-    return id == 111 || id == 211;
+    return id == pdg::pi_0 || id == pdg::pi_plus;
 }
 
 inline bool is_eta(int id) {
-    return id == 221 || id == 331;
+    return id == pdg::eta || id == pdg::eta_prime;
 }
 
 inline bool is_neutral_Kaon(int id) {
-    return id == 130 || id == 310 || id == 311;
+    return id == pdg::K_L || id == pdg::K_S || id == pdg::K_0;
 }
 
 }

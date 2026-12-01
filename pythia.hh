@@ -37,8 +37,8 @@ inline void set_pythia_quiet(Pythia8::Pythia& pythia) {
 }
 
 inline void set_pythia_production(Pythia8::Pythia& pythia) {
-    pythia.readString("Beams:idA = 2212");
-    pythia.readString("Beams:idB = 2212");
+    pythia.readString("Beams:idA = " + std::to_string(pdg::proton));
+    pythia.readString("Beams:idB = " + std::to_string(pdg::proton));
     pythia.readString("Beams:eCM = 14000.");
     pythia.readString("ResonanceWidths:minWidth = 1E-30");
 }

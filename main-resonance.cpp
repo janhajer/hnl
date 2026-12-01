@@ -8,8 +8,8 @@ using namespace hnl;
 
 std::vector<std::string> get_table(std::function<double (int id_heavy, int id_light)> const& coupling, double mass, int id) {
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
-    pythia.readString("Beams:idA = 2212");
-    pythia.readString("Beams:idB = 2212");
+    pythia.readString("Beams:idA = " + std::to_string(pdg::proton));
+    pythia.readString("Beams:idB = " + std::to_string(pdg::proton));
     pythia.readString("Beams:eCM = 14000.");
     pythia.readString("Bottomonium:all = on");
     pythia.addResonancePtr(std::make_shared<NeutrinoResonance>(pythia, coupling, mass, heavy_neutral_lepton));

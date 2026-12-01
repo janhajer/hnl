@@ -5,6 +5,7 @@
 #include "pythia.hh"
 #include "ResonanceWidths.hh"
 #include "branching_ratios.hh"
+#include "id.hh"
 
 namespace hnl {
 
@@ -78,8 +79,8 @@ void write_branching_ratios(int source) {
 }
 
 void write_branching_ratios() {
-    // other sources: 211, 130, 310, 321, 411, 421, 431, 511, 521, 531, 541, 443, 553
-    std::vector<int> sources{heavy_neutral_electron};
+    // other sources: pi_plus, K_L, K_S, K_plus, D_plus, D_0, D_s, B_0, B_plus, B_s, B_c, J_psi, Upsilon
+    std::vector<int> sources{pdg::N_e};
     for (auto source : sources) write_branching_ratios(source);
 }
 

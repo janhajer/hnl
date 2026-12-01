@@ -12,6 +12,7 @@
 #include "FormFactors.hh"
 #include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
+#include "id.hh"
 #include "pythia.hh"
 
 using Catch::Matchers::WithinAbs;
@@ -33,7 +34,8 @@ struct Result {
     double m_lepton;
 };
 
-// Gamma(parent -> [daughter] lepton N) for an HNL of mass m_N [GeV]; daughter 0: two-body decay
+// Gamma(parent -> [daughter] lepton N) for an HNL of mass m_N [GeV]; daughter 0: two-body decay; up and down: the quarks
+// of the CKM element
 Result hnl_width(int parent, int daughter, int lepton, int up, int down, double m_N = 1e-4) {
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_pythia_branching_ratios(pythia);
@@ -43,13 +45,13 @@ Result hnl_width(int parent, int daughter, int lepton, int up, int down, double 
     pythia.addResonancePtr(resonance);
     pythia.init();
     auto& particle = *pythia.particleData.particleDataEntryPtr(parent);
-    auto hnl = lepton + 9900001;
+    auto hnl = lepton - hnl::pdg::electron + hnl::pdg::N_e; // the HNL of the lepton flavour
     for (auto i = 0; i < particle.sizeChannels(); ++i) {
         auto const& channel = particle.channel(i);
         if (channel.multiplicity() != (daughter == 0 ? 2 : 3)) continue;
         if (std::abs(channel.product(0)) != hnl || std::abs(channel.product(1)) != lepton) continue;
         if (daughter != 0 && std::abs(channel.product(2)) != daughter) continue;
-        return {channel.bRatio() * particle.mWidth(), pythia.coupSM.V2CKMgen(up, down), tau0, pythia.coupSM.GF(),
+        return {channel.bRatio() * particle.mWidth(), pythia.coupSM.V2CKMid(up, down), tau0, pythia.coupSM.GF(),
                 particle.m0(), daughter == 0 ? 0. : pythia.particleData.m0(daughter), pythia.particleData.m0(lepton)};
     }
     FAIL("channel not found");
@@ -85,7 +87,7 @@ double zero_recoil_width(Result const& r, int parent, int daughter, double m_N) 
     auto m_H = r.m_daughter;
     auto m_l = r.m_lepton;
     auto q2_max = sqr(m_B - m_H);
-    auto vector = hnl::is_vector(daughter);
+    auto vector = hnl::is_vector_meson(daughter);
     auto eta = (m_B + m_H) / 2 / std::sqrt(m_B * m_H) * (vector
         ? hnl::vector_form_factors(parent, daughter, q2_max, m_B, m_H)[2]
         : hnl::pseudoscalar_form_factors(parent, daughter, q2_max, m_B, m_H)[1]);
@@ -119,16 +121,17 @@ double endpoint_mass(Result const& r, double delta) {
 
 // Gamma / Gamma_zero-recoil - 1 at w_max = 1 + delta
 double endpoint_deviation(int parent, int daughter, int lepton, double delta) {
-    auto masses = hnl_width(parent, daughter, lepton, 2, 3);
+    auto masses = hnl_width(parent, daughter, lepton, hnl::pdg::charm, hnl::pdg::bottom);
     auto m_N = endpoint_mass(masses, delta);
-    auto result = hnl_width(parent, daughter, lepton, 2, 3, m_N);
+    auto result = hnl_width(parent, daughter, lepton, hnl::pdg::charm, hnl::pdg::bottom, m_N);
     return result.width / zero_recoil_width(result, parent, daughter, m_N) - 1;
 }
 
 }
 
 TEST_CASE("Pythia inputs are replaced", "[inputs]") {
-    auto result = hnl_width(541, 443, 13, 2, 3);
+    using namespace hnl::pdg;
+    auto result = hnl_width(B_c, J_psi, muon, charm, bottom);
     CHECK_THAT(result.V2, WithinRel(sqr(0.04183), 1e-6));
     CHECK_THAT(result.tau0, WithinRel(0.15289, 1e-6));
 }
@@ -137,13 +140,15 @@ TEST_CASE("Pythia inputs are replaced", "[inputs]") {
 // (about 1-3 %); the tolerances allow for these and for the uncertainties of the form factors.
 
 TEST_CASE("two-body decays reproduce the measured branching ratios", "[widths]") {
-    CHECK_THAT(branching_ratio(hnl_width(211, 0, 13, 1, 1)), WithinRel(0.99988, 3e-2));
-    CHECK_THAT(branching_ratio(hnl_width(321, 0, 13, 1, 2)), WithinRel(0.6356, 3e-2));
-    CHECK_THAT(branching_ratio(hnl_width(431, 0, 13, 2, 2)), WithinRel(5.35e-3, 5e-2));
+    using namespace hnl::pdg;
+    CHECK_THAT(branching_ratio(hnl_width(pi_plus, 0, muon, up, down)), WithinRel(0.99988, 3e-2));
+    CHECK_THAT(branching_ratio(hnl_width(K_plus, 0, muon, up, strange)), WithinRel(0.6356, 3e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_s, 0, muon, charm, strange)), WithinRel(5.35e-3, 5e-2));
 }
 
 TEST_CASE("J/psi and Upsilon -> N nubar through the neutral current, as in 1805.08567 app. D", "[widths]") {
-    for (int onium : {443, 553}) for (double m_N : {1e-4, 1.5}) {
+    using namespace hnl::pdg;
+    for (int onium : {J_psi, Upsilon}) for (double m_N : {1e-4, 1.5}) {
         INFO(onium << " at m_N = " << m_N);
         Pythia8::Pythia pythia(hnl::xml_dir(), false);
         hnl::set_pythia_branching_ratios(pythia);
@@ -155,66 +160,71 @@ TEST_CASE("J/psi and Upsilon -> N nubar through the neutral current, as in 1805.
         double ee = 0., N = 0.;
         for (int i = 0; i < particle.sizeChannels(); ++i) {
             auto const& channel = particle.channel(i);
-            if (channel.multiplicity() == 2 && channel.product(0) == 11 && channel.product(1) == -11) ee = channel.bRatio();
+            if (channel.multiplicity() == 2 && channel.product(0) == electron && channel.product(1) == -electron) ee = channel.bRatio();
             if (!hnl::has_neutrino(channel)) continue;
             double charge = 0.;
             for (int j = 0; j < channel.multiplicity(); ++j) charge += pythia.particleData.charge(channel.product(j));
             CHECK(charge == 0.);
-            if (channel.product(0) == hnl::heavy_neutral_electron && channel.product(1) == -12) N = channel.bRatio();
+            if (channel.product(0) == N_e && channel.product(1) == -nu_e) N = channel.bRatio();
         }
         // Gamma(V -> nu_e nubar_e) / Gamma(V -> e+ e-), eqs. (D.1) and of their section D.2, times (1 - x)^2 (1 + x/2)
         double M = particle.m0(), x = sqr(m_N / M), s2 = pythia.coupSM.sin2thetaW(), alpha = pythia.coupSM.alphaEM(sqr(M)), G_F = pythia.coupSM.GF();
-        double ratio = 27. * sqr(G_F) * sqr(sqr(M)) / (256. * sqr(M_PI) * sqr(alpha)) * (onium == 443 ? sqr(1. - 8. / 3. * s2) : 4. * sqr(1. - 4. / 3. * s2));
+        double ratio = 27. * sqr(G_F) * sqr(sqr(M)) / (256. * sqr(M_PI) * sqr(alpha)) * (onium == J_psi ? sqr(1. - 8. / 3. * s2) : 4. * sqr(1. - 4. / 3. * s2));
         REQUIRE(ee > 0.);
         CHECK_THAT(N / ee, WithinRel(ratio * sqr(1. - x) * (1. + x / 2.), 1e-6));
     }
 }
 
 TEST_CASE("K and D semileptonic decays reproduce the measured branching ratios", "[widths]") {
-    CHECK_THAT(branching_ratio(hnl_width(130, 211, 11, 1, 2)), WithinRel(0.4055, 3e-2));
-    CHECK_THAT(branching_ratio(hnl_width(321, 111, 11, 1, 2)), WithinRel(0.0507, 3e-2));
-    CHECK_THAT(branching_ratio(hnl_width(421, 321, 11, 2, 2)), WithinRel(0.03538, 2e-2));
-    CHECK_THAT(branching_ratio(hnl_width(421, 211, 11, 2, 1)), WithinRel(2.91e-3, 3e-2));
+    using namespace hnl::pdg;
+    CHECK_THAT(branching_ratio(hnl_width(K_L, pi_plus, electron, up, strange)), WithinRel(0.4055, 3e-2));
+    CHECK_THAT(branching_ratio(hnl_width(K_plus, pi_0, electron, up, strange)), WithinRel(0.0507, 3e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_0, K_plus, electron, charm, strange)), WithinRel(0.03538, 2e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_0, pi_plus, electron, charm, down)), WithinRel(2.91e-3, 3e-2));
     // normalised to these
-    CHECK_THAT(branching_ratio(hnl_width(411, 313, 11, 2, 2)), WithinRel(0.0540, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(431, 221, 11, 2, 2)), WithinRel(0.0227, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(431, 331, 11, 2, 2)), WithinRel(8.1e-3, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(431, 333, 11, 2, 2)), WithinRel(0.0234, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(431, 311, 11, 2, 1)), WithinRel(2.88e-3, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(431, 313, 11, 2, 1)), WithinRel(2.05e-3, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(411, 113, 11, 2, 1)), WithinRel(1.87e-3, 1e-2));
-    CHECK_THAT(branching_ratio(hnl_width(411, 223, 11, 2, 1)), WithinRel(1.69e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_plus, K_star_0, electron, charm, strange)), WithinRel(0.0540, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_s, eta, electron, charm, strange)), WithinRel(0.0227, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_s, eta_prime, electron, charm, strange)), WithinRel(8.1e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_s, phi, electron, charm, strange)), WithinRel(0.0234, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_s, K_0, electron, charm, down)), WithinRel(2.88e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_s, K_star_0, electron, charm, down)), WithinRel(2.05e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_plus, rho_0, electron, charm, down)), WithinRel(1.87e-3, 1e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_plus, omega, electron, charm, down)), WithinRel(1.69e-3, 1e-2));
     // D0 -> rho- by isospin from D+ -> rho0 (PDG 2025: 1.46(8) e-3); D+ -> eta, eta' from D -> pi and the d dbar content
     // (code / PDG 2025 = 0.84 and 0.70, measured 1.11(7) e-3 and 2.0(4) e-4)
-    CHECK_THAT(branching_ratio(hnl_width(421, 213, 11, 2, 1)), WithinRel(1.46e-3, 3e-2));
-    CHECK_THAT(branching_ratio(hnl_width(411, 221, 11, 2, 1)), WithinRel(1.11e-3, 0.2));
-    CHECK_THAT(branching_ratio(hnl_width(411, 331, 11, 2, 1)), WithinRel(2.0e-4, 0.35));
+    CHECK_THAT(branching_ratio(hnl_width(D_0, rho_plus, electron, charm, down)), WithinRel(1.46e-3, 3e-2));
+    CHECK_THAT(branching_ratio(hnl_width(D_plus, eta, electron, charm, down)), WithinRel(1.11e-3, 0.2));
+    CHECK_THAT(branching_ratio(hnl_width(D_plus, eta_prime, electron, charm, down)), WithinRel(2.0e-4, 0.35));
 }
 
 TEST_CASE("B semileptonic decays reproduce the measured branching ratios with the |V| of their fits", "[widths]") {
+    using namespace hnl::pdg;
     auto tau_B0 = 1.517e-12;
     // FLAG 2024, tables 50, 52 and 53: |V_ub| = 3.61e-3, |V_cb| = 40.0e-3 and 39.23e-3; PDG 2025 for l = e, mu
-    CHECK_THAT(reduced_width(hnl_width(511, 211, 11, 1, 3)) * sqr(3.61e-3) * tau_B0, WithinRel(1.50e-4, 8e-2));
-    CHECK_THAT(reduced_width(hnl_width(511, 411, 11, 2, 3)) * sqr(40.0e-3) * tau_B0, WithinRel(0.0210, 8e-2));
-    CHECK_THAT(reduced_width(hnl_width(511, 413, 11, 2, 3)) * sqr(39.23e-3) * tau_B0, WithinRel(0.0487, 4e-2));
+    CHECK_THAT(reduced_width(hnl_width(B_0, pi_plus, electron, up, bottom)) * sqr(3.61e-3) * tau_B0, WithinRel(1.50e-4, 8e-2));
+    CHECK_THAT(reduced_width(hnl_width(B_0, D_plus, electron, charm, bottom)) * sqr(40.0e-3) * tau_B0, WithinRel(0.0210, 8e-2));
+    CHECK_THAT(reduced_width(hnl_width(B_0, D_star_plus, electron, charm, bottom)) * sqr(39.23e-3) * tau_B0, WithinRel(0.0487, 4e-2));
 }
 
 TEST_CASE("B+ -> eta, eta' reproduce the measured branching ratios", "[widths]") {
+    using namespace hnl::pdg;
     // B -> pi and the u ubar content; PDG 2025: 3.5(4)e-5 and 2.4(7)e-5
-    CHECK_THAT(branching_ratio(hnl_width(521, 221, 11, 1, 3)), WithinRel(3.5e-5, 11e-2));
-    CHECK_THAT(branching_ratio(hnl_width(521, 331, 11, 1, 3)), WithinRel(2.4e-5, 29e-2));
+    CHECK_THAT(branching_ratio(hnl_width(B_plus, eta, electron, up, bottom)), WithinRel(3.5e-5, 11e-2));
+    CHECK_THAT(branching_ratio(hnl_width(B_plus, eta_prime, electron, up, bottom)), WithinRel(2.4e-5, 29e-2));
 }
 
 TEST_CASE("B_s -> D_s* and B_c -> J/psi reproduce HPQCD", "[widths]") {
+    using namespace hnl::pdg;
     // Gamma / |eta_EW V_cb|^2: HPQCD 21B (arXiv:2105.11433) for l = e, HPQCD 20 (arXiv:2007.06957) for l = mu
-    CHECK_THAT(reduced_width(hnl_width(531, 433, 11, 2, 3)), WithinRel(2.07e13, 3e-2));
-    CHECK_THAT(reduced_width(hnl_width(541, 443, 13, 2, 3)), WithinRel(1.73e13, 3e-2));
+    CHECK_THAT(reduced_width(hnl_width(B_s, D_s_star, electron, charm, bottom)), WithinRel(2.07e13, 3e-2));
+    CHECK_THAT(reduced_width(hnl_width(B_c, J_psi, muon, charm, bottom)), WithinRel(1.73e13, 3e-2));
 }
 
 TEST_CASE("B_c -> B_s, B0 l nu of the quark model agree with lattice QCD", "[widths]") {
+    using namespace hnl::pdg;
     // HPQCD, arXiv:2003.00914: Gamma(B_c+ -> B_s0 l+ nu) = 26.2(1.2) and Gamma(B_c+ -> B0 l+ nu) = 1.65(10) in 1e9 / s
-    CHECK_THAT(hnl_width(541, 531, 11, 2, 2).width / hbar, WithinRel(26.2e9, 0.15));
-    CHECK_THAT(hnl_width(541, 511, 11, 2, 1).width / hbar, WithinRel(1.65e9, 0.15));
+    CHECK_THAT(hnl_width(B_c, B_s, electron, charm, strange).width / hbar, WithinRel(26.2e9, 0.15));
+    CHECK_THAT(hnl_width(B_c, B_0, electron, charm, down).width / hbar, WithinRel(1.65e9, 0.15));
 }
 
 TEST_CASE("Lambda_b -> Lambda_c l nu reproduces Detmold, Lehner, Meinel", "[widths]") {
@@ -227,6 +237,7 @@ TEST_CASE("Lambda_b -> Lambda_c l nu reproduces Detmold, Lehner, Meinel", "[widt
 }
 
 TEST_CASE("Lambda_c -> Lambda l nu reproduces Meinel and the measured branching ratios", "[widths]") {
+    using namespace hnl::pdg;
     // Gamma / |V_cs|^2 = 0.2007 (e) and 0.1945 (mu) ps^-1, arXiv:1611.09696
     auto width = [](double m_l) {
         return sqr(1.1663788e-5) * hnl::lambda_c_width(2.28646, 1.115683, m_l, 0.) / hbar * 1e-12;
@@ -238,29 +249,30 @@ TEST_CASE("Lambda_c -> Lambda l nu reproduces Meinel and the measured branching 
     hnl::set_pythia_branching_ratios(pythia);
     pythia.readString("Print:quiet = on");
     for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, 1e-4);
-    auto tau0 = pythia.particleData.tau0(4122);
-    pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, hnl::neutrino_coupling(1.), 4122));
+    auto tau0 = pythia.particleData.tau0(Lambda_c);
+    pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, hnl::neutrino_coupling(1.), Lambda_c));
     pythia.init();
-    auto const& particle = *pythia.particleData.particleDataEntryPtr(4122);
+    auto const& particle = *pythia.particleData.particleDataEntryPtr(Lambda_c);
     double e = 0., mu = 0.;
     for (int i = 0; i < particle.sizeChannels(); ++i) {
         auto const& channel = particle.channel(i);
         if (!hnl::has_neutrino(channel)) continue;
         CHECK(pythia.particleData.charge(channel.product(1)) + pythia.particleData.charge(channel.product(2)) == 1.);
-        if (channel.product(0) == hnl::heavy_neutral_electron && channel.product(1) == -11) e = channel.bRatio() * particle.mWidth();
-        if (channel.product(0) == hnl::heavy_neutral_muon && channel.product(1) == -13) mu = channel.bRatio() * particle.mWidth();
+        if (channel.product(0) == N_e && channel.product(1) == -electron) e = channel.bRatio() * particle.mWidth();
+        if (channel.product(0) == N_mu && channel.product(1) == -muon) mu = channel.bRatio() * particle.mWidth();
     }
     CHECK_THAT(e / hnl::tau_to_Gamma(tau0), WithinRel(0.0356, 0.12));
     CHECK_THAT(mu / hnl::tau_to_Gamma(tau0), WithinRel(0.0348, 0.12));
 }
 
 TEST_CASE("V - A in baryon decays: the lepton is harder than a light HNL in Lambda_b, softer in Lambda_c decays", "[decays]") {
+    using namespace hnl::pdg;
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_pythia_init_quiet(pythia);
     pythia.readString("ProcessLevel:all = off");
     pythia.readString("Print:quiet = on");
     pythia.init();
-    for (auto [from, to] : {std::pair{5122, 4122}, std::pair{4122, 3122}}) {
+    for (auto [from, to] : {std::pair{Lambda_b, Lambda_c}, std::pair{Lambda_c, Lambda}}) {
         hnl::MesonDecays decays(pythia, {from});
         double m = pythia.particleData.m0(from), m_to = pythia.particleData.m0(to), E_l = 0., E_N = 0.;
         Pythia8::Vec4 p_to, k_l, k_N;
@@ -270,17 +282,18 @@ TEST_CASE("V - A in baryon decays: the lepton is harder than a light HNL in Lamb
             E_N += k_N.e();
         }
         INFO(from << " -> " << to << ": <E_l> " << E_l / 20000 << ", <E_N> " << E_N / 20000);
-        CHECK((E_l > E_N) == (from == 5122));
+        CHECK((E_l > E_N) == (from == Lambda_b));
     }
 }
 
 TEST_CASE("B -> D(*) l N approaches its zero-recoil limit at the kinematic end point", "[widths]") {
+    using namespace hnl::pdg;
     // The deviation vanishes linearly in w_max - 1, with slopes of about 1.4 (D) and 0.6 (D*). Its Richardson extrapolation
     // 2 d(delta / 2) - d(delta) to w_max = 1, which removes the linear term, tests the normalisation.
-    for (auto [daughter, lepton] : {std::pair{411, 13}, {411, 15}, {413, 13}, {413, 15}}) {
+    for (auto [daughter, lepton] : {std::pair{D_plus, muon}, {D_plus, tau}, {D_star_plus, muon}, {D_star_plus, tau}}) {
         INFO("B0 -> " << daughter << " " << lepton << " N");
-        auto coarse = endpoint_deviation(511, daughter, lepton, 0.01);
-        auto fine = endpoint_deviation(511, daughter, lepton, 0.005);
+        auto coarse = endpoint_deviation(B_0, daughter, lepton, 0.01);
+        auto fine = endpoint_deviation(B_0, daughter, lepton, 0.005);
         CHECK(std::abs(coarse) < 2 * 0.01);
         CHECK(std::abs(fine) < 2 * 0.005);
         CHECK_THAT(2 * fine - coarse, WithinAbs(0., 1e-3));
@@ -288,6 +301,7 @@ TEST_CASE("B -> D(*) l N approaches its zero-recoil limit at the kinematic end p
 }
 
 TEST_CASE("V - A in P -> V l N: the lepton is harder than a light HNL in b decays, softer in c decays", "[decays]") {
+    using namespace hnl::pdg;
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_pythia_init_quiet(pythia);
     pythia.readString("ProcessLevel:all = off");
@@ -297,8 +311,8 @@ TEST_CASE("V - A in P -> V l N: the lepton is harder than a light HNL in b decay
         int from, to;
         bool lepton_harder;
     };
-    for (auto c : {Case{411, -313, false}, Case{421, -323, false}, Case{431, 333, false}, Case{431, 313, false}, Case{411, 113, false},
-                   Case{411, 223, false}, Case{421, -213, false}, Case{521, -423, true}, Case{511, -413, true}}) {
+    for (auto c : {Case{D_plus, -K_star_0, false}, Case{D_0, -K_star_plus, false}, Case{D_s, phi, false}, Case{D_s, K_star_0, false}, Case{D_plus, rho_0, false},
+                   Case{D_plus, omega, false}, Case{D_0, -rho_plus, false}, Case{B_plus, -D_star_0, true}, Case{B_0, -D_star_plus, true}}) {
         hnl::MesonDecays decays(pythia, {c.from});
         double m = pythia.particleData.m0(c.from), m_V = pythia.particleData.m0(std::abs(c.to)), E_l = 0., E_N = 0.;
         Pythia8::Vec4 p_to, k_l, k_N;

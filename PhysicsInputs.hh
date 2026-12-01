@@ -6,6 +6,8 @@
 
 #include "Pythia8/Pythia.h"
 
+#include "id.hh"
+
 namespace hnl {
 
 namespace detail {
@@ -22,8 +24,8 @@ inline bool has_products(Pythia8::DecayChannel& channel, std::vector<int> produc
 inline bool is_semitauonic(Pythia8::DecayChannel& channel) { // tau+ nu_tau X
     bool tau = false, neutrino = false;
     for (int i = 0; i < channel.multiplicity(); ++i) {
-        tau = tau || channel.product(i) == -15;
-        neutrino = neutrino || channel.product(i) == 16;
+        tau = tau || channel.product(i) == -pdg::tau;
+        neutrino = neutrino || channel.product(i) == pdg::nu_tau;
     }
     return tau && neutrino;
 }
@@ -70,29 +72,30 @@ inline void set_physics_inputs(Pythia8::Pythia& pythia) {
     pythia.readString("StandardModel:Vtb = 0.999118");
     // c tau [mm] of PDG 2025 for the parents of HNLs: the HNL branching ratios are Gamma(X -> N) times these lifetimes.
     // Pythia differs by -9.7 % (B_c), -3.4 % (B_s), -1.4 % (Lambda_c), +0.9 % (B0) and +0.7 % (D+); the others agree to 0.3 %.
+    using namespace pdg;
     auto& particle_data = pythia.particleData;
-    particle_data.tau0(211, 7804.5);  // pi+, 2.6033e-8 s
-    particle_data.tau0(321, 3711.4);  // K+, 1.2380e-8 s
-    particle_data.tau0(130, 15337.);  // K_L, 5.116e-8 s
-    particle_data.tau0(310, 26.844);  // K_S, 0.8954e-10 s
-    particle_data.tau0(411, 0.30969); // D+, 1033 fs
-    particle_data.tau0(421, 0.12300); // D0, 410.3 fs
-    particle_data.tau0(431, 0.15026); // D_s+, 501.2 fs
-    particle_data.tau0(511, 0.45479); // B0, 1.517 ps
-    particle_data.tau0(521, 0.49106); // B+, 1.638 ps
-    particle_data.tau0(531, 0.45449); // B_s, 1.516 ps
-    particle_data.tau0(541, 0.15289); // B_c+, 0.510 ps
-    particle_data.tau0(5122, 0.44010); // Lambda_b, 1.468 ps
-    particle_data.tau0(4122, 0.060752); // Lambda_c+, 202.65 fs
+    particle_data.tau0(pi_plus, 7804.5);            // 2.6033e-8 s
+    particle_data.tau0(K_plus, 3711.4);             // 1.2380e-8 s
+    particle_data.tau0(K_L, 15337.);                // 5.116e-8 s
+    particle_data.tau0(K_S, 26.844);                // 0.8954e-10 s
+    particle_data.tau0(D_plus, 0.30969);            // 1033 fs
+    particle_data.tau0(D_0, 0.12300);               // 410.3 fs
+    particle_data.tau0(D_s, 0.15026);               // 501.2 fs
+    particle_data.tau0(B_0, 0.45479);               // 1.517 ps
+    particle_data.tau0(B_plus, 0.49106);            // 1.638 ps
+    particle_data.tau0(B_s, 0.45449);               // 1.516 ps
+    particle_data.tau0(B_c, 0.15289);               // 0.510 ps
+    particle_data.tau0(Lambda_b, 0.44010);          // 1.468 ps
+    particle_data.tau0(Lambda_c, 0.060752);         // 202.65 fs
     // Branching ratios into tau of PDG 2025, for HNLs from tau decays. Pythia has D_s -> tau nu 6.40 % and B+, B0 -> tau nu X
     // 3.0 %, of which 0.66 % are the unmeasured D** tau nu. D_s -> tau nu 5.39(9) %, D+ -> tau nu 1.20(27)e-3, B+ -> tau nu
     // 1.09(24)e-4; B -> D tau nu 0.83(8) % and D* tau nu 1.42(7) % (B+/B0 admixture) and b-hadron -> tau nu X 2.41(23) %
     // (b admixture, mean life 1.5673 ps), shared between B+ and B0 by their lifetimes; the other tau nu X channels are
     // scaled to the inclusive rate (by about 0.25). B_s, B_c and Lambda_b keep Pythia's values (no measurements).
-    detail::set_tau_branching_ratios(particle_data, 431, {{{-15, 16}, 0.0539}});
-    detail::set_tau_branching_ratios(particle_data, 411, {{{-15, 16}, 0.00120}});
-    detail::set_tau_branching_ratios(particle_data, 521, {{{16, -15, -421}, 0.00862}, {{16, -15, -423}, 0.01474}, {{16, -15}, 1.09e-4}}, 0.02519);
-    detail::set_tau_branching_ratios(particle_data, 511, {{{16, -15, -411}, 0.00798}, {{16, -15, -413}, 0.01366}}, 0.02333);
+    detail::set_tau_branching_ratios(particle_data, D_s, {{{-tau, nu_tau}, 0.0539}});
+    detail::set_tau_branching_ratios(particle_data, D_plus, {{{-tau, nu_tau}, 0.00120}});
+    detail::set_tau_branching_ratios(particle_data, B_plus, {{{nu_tau, -tau, -D_0}, 0.00862}, {{nu_tau, -tau, -D_star_0}, 0.01474}, {{nu_tau, -tau}, 1.09e-4}}, 0.02519);
+    detail::set_tau_branching_ratios(particle_data, B_0, {{{nu_tau, -tau, -D_plus}, 0.00798}, {{nu_tau, -tau, -D_star_plus}, 0.01366}}, 0.02333);
 }
 
 }

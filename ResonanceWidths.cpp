@@ -12,91 +12,88 @@ namespace {
 
 const bool debug = false;
 
-enum class quark {up, down, strange, charm, bottom, top};
+// the quark and antiquark flavours of a meson; eta and eta' as u sbar
+std::pair<int, int> quarks(int meson) {
+    using namespace pdg;
+    switch (meson) {
+        case pi_plus : return {up, down};
+        case K_plus : return {up, strange};
+        case D_plus : return {charm, down};
+        case D_s : return {charm, strange};
+        case B_plus : return {up, bottom};
+        case B_c : return {charm, bottom};
+        case pi_0 : return {down, down};
+        case eta : return {up, strange};
+        case eta_prime : return {up, strange};
+        case eta_c : return {charm, charm};
 
-auto& operator<<(std::ostream& stream, quark id) {
-    switch (id) {
-        case quark::up : return stream << "u";
-        case quark::down : return stream << "d";
-        case quark::strange : return stream << "s";
-        case quark::charm : return stream << "c";
-        case quark::bottom : return stream << "b";
-        case quark::top : return stream << "t";
-        default : return stream << "none";
+        case K_0 : return {down, strange};
+        case B_0 : return {down, bottom};
+        case D_0 : return {charm, up};
+        case rho_0 : return {up, up};
+        case B_s : return {bottom, strange};
+        case rho_plus : return {up, down};
+        case K_L : return {down, strange};
+        case K_S : return {down, strange};
+        case Upsilon : return {bottom, bottom};
+        case K_star_0 : return {strange, down};
+        case K_star_plus : return {strange, up};
+        case D_star_plus : return {charm, down};
+        case D_star_0 : return {charm, up};
+        case D_s_star : return {charm, strange};
+        case J_psi : return {charm, charm};
+        case phi : return {strange, strange};
+        case B_star_0 : return {down, bottom};
+        case B_s_star : return {bottom, strange};
+        default : print("meson ", meson, " not known", "quarks");
     }
+    return {top, top};
 }
 
-std::pair<quark, quark> quarks(int id) {
-    switch (id) {
-        case 211 : return {quark::up, quark::down};
-        case 321 : return {quark::up, quark::strange};
-        case 411 : return {quark::charm, quark::down};
-        case 431 : return {quark::charm, quark::strange};
-        case 521 : return {quark::up, quark::bottom};
-        case 541 : return {quark::charm, quark::bottom};
-        case 111 : return {quark::down, quark::down};
-        case 221 : return {quark::up, quark::strange};
-        case 331 : return {quark::up, quark::strange};
-        case 441 : return {quark::charm, quark::charm};
-
-        case 311 : return {quark::down, quark::strange};
-        case 511 : return {quark::down, quark::bottom};
-        case 421 : return {quark::charm, quark::up};
-        case 113 : return {quark::up, quark::up};
-        case 531 : return {quark::bottom, quark::strange};
-        case 213 : return {quark::up, quark::down};
-        case 130 : return {quark::down, quark::strange};
-        case 310 : return {quark::down, quark::strange};
-        case 553 : return {quark::bottom, quark::bottom};
-        case 313 : return {quark::strange, quark::down};
-        case 323 : return {quark::strange, quark::up};
-        case 413 : return {quark::charm, quark::down};
-        case 423 : return {quark::charm, quark::up};
-        case 433 : return {quark::charm, quark::strange};
-        case 443 : return {quark::charm, quark::charm};
-        case 333 : return {quark::strange, quark::strange};
-        case 513 : return {quark::down, quark::bottom};
-        case 533 : return {quark::bottom, quark::strange};
-        default : print("meson ", id, " not known", "quarks");
+// the up- and down-type quarks of the charged current that makes a meson
+std::pair<int, int> current_of(int meson) {
+    using namespace pdg;
+    switch (meson) {
+        case pi_plus : case rho_plus : case a_1_plus : return {up, down};
+        case K_plus : case K_star_plus : return {up, strange};
+        case D_plus : case D_star_plus : return {charm, down};
+        case D_s : case D_s_star : return {charm, strange};
+        case B_plus : return {up, bottom};
+        case B_c : return {charm, bottom};
+        default : print("no charged current for meson", meson);
     }
-    return {quark::top, quark::top};
-}
-
-bool is_up_type(quark q) {
-    return q == quark::up || q == quark::charm || q == quark::top;
-}
-
-bool is_down_type(quark q) {
-    return q == quark::down || q == quark::strange || q == quark::bottom;
+    return {0, 0};
 }
 
 }
 
 bool MesonResonance::can_two_body() {
-    if (idRes == 553) return true;
-    if (idRes == 443) return true;
-    if (idRes == 431) return true;
+    using namespace pdg;
+    if (idRes == Upsilon) return true;
+    if (idRes == J_psi) return true;
+    if (idRes == D_s) return true;
     auto qs = quarks(idRes);
     return (is_down_type(qs.first) && is_up_type(qs.second)) || (is_up_type(qs.first) && is_down_type(qs.second));
 }
 
 bool MesonResonance::can_three_body(int meson) {
-    if (meson == 443 || meson == 441) return idRes == 541;
-    if (meson == 511 || meson == 513 || meson == 531 || meson == 533) return idRes == 541; // B_c -> B(*)0, B_s(*)0 (c -> d, s)
-    if (idRes == 541) return meson == 421 || meson == 423; // B_c -> D(*)0 (bbar -> ubar)
+    using namespace pdg;
+    if (meson == J_psi || meson == eta_c) return idRes == B_c;
+    if (meson == B_0 || meson == B_star_0 || meson == B_s || meson == B_s_star) return idRes == B_c; // B_c -> B(*)0, B_s(*)0 (c -> d, s)
+    if (idRes == B_c) return meson == D_0 || meson == D_star_0; // B_c -> D(*)0 (bbar -> ubar)
     if (idRes == meson) return false;
-    if (idRes == 443) return false;
-    if (idRes == 411 && meson == 213) return false;
-    if (idRes == 431 && meson == 323) return false;
-    if (idRes == 431 && meson == 421) return false;
-    if (meson == 221 || meson == 331) return idRes == 411 || idRes == 431 || idRes == 521; // d dbar, s sbar, u ubar content
-    if (meson == 223) return idRes == 411 || idRes == 521; // D+, B+ -> omega
-    if (meson == 333) return idRes == 431; // D_s -> phi
-    if (idRes == 411 && meson == 113) return true; // D+ -> rho0 (d dbar)
-    if (idRes == 511 && meson == 313) return false;
-    if (idRes == 521 && meson == 323) return false;
-    if (idRes == 521 && meson == 111) return true;
-    if (idRes == 321 && meson == 111) return true;
+    if (idRes == J_psi) return false;
+    if (idRes == D_plus && meson == rho_plus) return false;
+    if (idRes == D_s && meson == K_star_plus) return false;
+    if (idRes == D_s && meson == D_0) return false;
+    if (meson == eta || meson == eta_prime) return idRes == D_plus || idRes == D_s || idRes == B_plus; // d dbar, s sbar, u ubar content
+    if (meson == omega) return idRes == D_plus || idRes == B_plus; // D+, B+ -> omega
+    if (meson == phi) return idRes == D_s; // D_s -> phi
+    if (idRes == D_plus && meson == rho_0) return true; // D+ -> rho0 (d dbar)
+    if (idRes == B_0 && meson == K_star_0) return false;
+    if (idRes == B_plus && meson == K_star_plus) return false;
+    if (idRes == B_plus && meson == pi_0) return true;
+    if (idRes == K_plus && meson == pi_0) return true;
     if (particleDataPtr->chargeType(idRes) == particleDataPtr->chargeType(meson)) return false;
     if (particleDataPtr->m0(idRes) < particleDataPtr->m0(meson)) return false;
     auto qs_1 = quarks(idRes);
@@ -128,7 +125,7 @@ bool MesonResonance::init(Pythia8::Info* infoPtrIn) {
 
 bool MesonResonance::initBSM() {
     if (debug) print("initBSM");
-    if (idRes == 311) print("do not use", 311);
+    if (idRes == pdg::K_0) print("do not use", pdg::K_0);
     particlePtr->setTau0(tau0_sm); // the previous init() has changed them
     particlePtr->setMWidth(width_sm);
     if (particlePtr->mWidth() == 0. || particlePtr->tau0() > 0.) particlePtr->setMWidth(tau_to_Gamma(particlePtr->tau0()));
@@ -143,7 +140,7 @@ bool MesonResonance::initBSM() {
 void MesonResonance::add_two_body() {
     if (!can_two_body()) return;
     // J/psi and Upsilon -> N nubar through the neutral current, charged mesons -> N l+
-    bool onium = idRes == 443 || idRes == 553;
+    bool onium = idRes == pdg::J_psi || idRes == pdg::Upsilon;
     for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, onium ? -(lepton + 1) : -lepton);
 }
 
@@ -151,12 +148,14 @@ void MesonResonance::add_three_body(int meson) {
     if (!can_three_body(meson)) return;
     // positive mesons decay via W+, e.g. B+ -> anti-D0 l+ N; but D_s+ -> K0 l+ N and K*0 l+ N (d sbar), and B_c+ -> B_s0, B0
     // (c -> s, d) and D0 (bbar -> ubar) l+ N
-    if (particleDataPtr->hasAnti(meson) && idRes != 541 && !(idRes == 431 && (meson == 311 || meson == 313))) meson = -meson;
+    using namespace pdg;
+    if (particleDataPtr->hasAnti(meson) && idRes != B_c && !(idRes == D_s && (meson == K_0 || meson == K_star_0))) meson = -meson;
     for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, - lepton, meson);
 }
 
 std::vector<int> MesonResonance::mesons() {
-    return {111, 211, 311, 321, 411, 421, 431, 113, 213, 313, 323, 413, 423, 433, 221, 441, 443, 331, 223, 333, 511, 513, 531, 533};
+    using namespace pdg;
+    return {pi_0, pi_plus, K_0, K_plus, D_plus, D_0, D_s, rho_0, rho_plus, K_star_0, K_star_plus, D_star_plus, D_star_0, D_s_star, eta, eta_c, J_psi, eta_prime, omega, phi, B_0, B_star_0, B_s, B_s_star};
 }
 
 bool MesonResonance::allowCalc() {
@@ -178,29 +177,30 @@ void MesonResonance::initConstants() {
 // Decay constants [GeV] in the conventions of 1805.08567 (appendix C, tables 8 and 9): f of the pseudoscalars,
 // g_V = f_V m_V [GeV^2] of the vectors; neutral mesons with the normalisation of its eq. (B.32).
 double decay_constant(int id) {
+    using namespace pdg;
     switch (id) {
-        case 211 : return 0.1302; // FLAG 2024 (arXiv:2411.04268), eq. (79)
-        case 321 : return 0.1557; // FLAG 2024, eq. (80), N_f = 2+1+1
-        case 411 : return 0.2120; // FLAG 2024, eq. (129)
-        case 431 : return 0.2499; // FLAG 2024, eq. (130)
-        case 521 : return 0.1894; // f_B+ of FNAL/MILC 17 in FLAG 2024, table 33; the isospin average is 0.1900
-        case 541 : return 0.427; // HPQCD, arXiv:1207.0994, eq. (16); 0.434(15) of arXiv:1503.05762 agrees
-        case 111 : return 0.1302; // f_pi+
-        case 221 : return 0.0817; // 1805.08567, eq. (C.11), from the eta-eta' mixing of its refs. [51, 53]
-        case 331 : return -0.0947; // 1805.08567, eq. (C.12)
-        case 441 : return 0.2815; // f_eta_c = 398.1 MeV (HPQCD, arXiv:2005.01845, eq. (30)) / sqrt(2), as eq. (C.13)
-        case 213 : return 0.162; // 1805.08567, appendix C.1.3, from BR(tau -> rho nu)
-        case 413 : return 0.4493; // f_D* = 223.5 MeV (ETMC, arXiv:1707.04529, eq. (17)) times m_D*+ = 2.01026 GeV
-        case 433 : return 0.5678; // f_D_s* = 268.8 MeV (ETMC, arXiv:1707.04529, eq. (17)) times m_D_s*+ = 2.1122 GeV
-        case 113 : return 0.162; // as rho+
-        case 223 : return 0.153; // 1805.08567, table 9
-        case 333 : return 0.234; // 1805.08567, table 9
-        case 443 : return 1.29; // 1805.08567, table 9; HPQCD f_J/psi = 410.4 MeV (arXiv:2005.01845) gives 1.271
+        case pi_plus : return 0.1302; // FLAG 2024 (arXiv:2411.04268), eq. (79)
+        case K_plus : return 0.1557; // FLAG 2024, eq. (80), N_f = 2+1+1
+        case D_plus : return 0.2120; // FLAG 2024, eq. (129)
+        case D_s : return 0.2499; // FLAG 2024, eq. (130)
+        case B_plus : return 0.1894; // f_B+ of FNAL/MILC 17 in FLAG 2024, table 33; the isospin average is 0.1900
+        case B_c : return 0.427; // HPQCD, arXiv:1207.0994, eq. (16); 0.434(15) of arXiv:1503.05762 agrees
+        case pi_0 : return 0.1302; // f_pi+
+        case eta : return 0.0817; // 1805.08567, eq. (C.11), from the eta-eta' mixing of its refs. [51, 53]
+        case eta_prime : return -0.0947; // 1805.08567, eq. (C.12)
+        case eta_c : return 0.2815; // f_eta_c = 398.1 MeV (HPQCD, arXiv:2005.01845, eq. (30)) / sqrt(2), as eq. (C.13)
+        case rho_plus : return 0.162; // 1805.08567, appendix C.1.3, from BR(tau -> rho nu)
+        case D_star_plus : return 0.4493; // f_D* = 223.5 MeV (ETMC, arXiv:1707.04529, eq. (17)) times m_D*+ = 2.01026 GeV
+        case D_s_star : return 0.5678; // f_D_s* = 268.8 MeV (ETMC, arXiv:1707.04529, eq. (17)) times m_D_s*+ = 2.1122 GeV
+        case rho_0 : return 0.162; // as rho+
+        case omega : return 0.153; // 1805.08567, table 9
+        case phi : return 0.234; // 1805.08567, table 9
+        case J_psi : return 1.29; // 1805.08567, table 9; HPQCD f_J/psi = 410.4 MeV (arXiv:2005.01845) gives 1.271
         // not in 1805.08567; from tau decays with the l V formula (eq. 40) and Pythia's CKM, as g_rho there, with the
         // tau branching ratios of PDG 2025:
-        case 323 : return 0.1795; // BR(tau -> K* nu) / BR(tau -> pi nu) = 1.20 / 10.82 %
-        case 20213 : return 0.2839; // BR(tau -> 3 pi nu, ex. K0) / BR(tau -> pi nu) = (9.02 + 9.26) / 10.82 %, m_a1 = 1.23 GeV
-        case 20113 : return 0.2839;
+        case K_star_plus : return 0.1795; // BR(tau -> K* nu) / BR(tau -> pi nu) = 1.20 / 10.82 %
+        case a_1_plus : return 0.2839; // BR(tau -> 3 pi nu, ex. K0) / BR(tau -> pi nu) = (9.02 + 9.26) / 10.82 %, m_a1 = 1.23 GeV
+        case a_1_0 : return 0.2839;
         default : print("decay_constant for meson", id, "not known");
     }
     return 0.;
@@ -211,113 +211,56 @@ double decay_constant(int id) {
 // are the standard decay constants (f m). This gives its kappa for rho0; its table has 2x (omega) and sqrt(2)x (phi, J/psi)
 // these values. J/psi -> nu nubar in MesonResonance uses the same (1 - 8/3 sin^2 theta_W) / 2.
 double NeutrinoResonance::correction_factor(int id) {
+    using namespace pdg;
     switch (id) {
-        case 113 : return 1 - 2 * coupSMPtr->sin2thetaW();
-        case 223 : return coupSMPtr->sin2thetaW() * 2 / 3;
-        case 333 : return (1 - coupSMPtr->sin2thetaW() * 4 / 3) / M_SQRT2;
-        case 443 : return (1 - coupSMPtr->sin2thetaW() * 8 / 3) / M_SQRT2;
-        case 20113 : return 1; // isovector axial current without electromagnetic part (appendix C of 1805.08567)
+        case rho_0 : return 1 - 2 * coupSMPtr->sin2thetaW();
+        case omega : return coupSMPtr->sin2thetaW() * 2 / 3;
+        case phi : return (1 - coupSMPtr->sin2thetaW() * 4 / 3) / M_SQRT2;
+        case J_psi : return (1 - coupSMPtr->sin2thetaW() * 8 / 3) / M_SQRT2;
+        case a_1_0 : return 1; // isovector axial current without electromagnetic part (appendix C of 1805.08567)
         default : print("correction_factor for meson", id, "not known");
     }
     return 0.;
 }
 
-std::pair<int, int> quark_pair(int id) {
-    switch (id) {
-        case 211 : return {1, 1};
-        case 321 : return {1, 2};
-        case 411 : return {2, 1};
-        case 431 : return {2, 2};
-        case 521 : return {1, 3};
-        case 541 : return {2, 3};
-        case 111 : return {1, 1};
-        case 221 : return {1, 2};
-        case 331 : return {1, 2};
-        case 441 : return {2, 2};
-        case 213 : return {1, 1};
-        case 413 : return {2, 1};
-        case 433 : return {2, 2};
-        default : print("quark pair for meson", id, "not known");
-    }
-    return {0, 0};
-}
-
 double clebsch_gordan_2(int id) {
-    return id == 111 || id == 113 || id == 223 ? .5 : 1; // eta and eta' have their u ubar content in the form factor
+    using namespace pdg;
+    return id == pi_0 || id == rho_0 || id == omega ? .5 : 1; // eta and eta' have their u ubar content in the form factor
 }
 
 double MesonResonance::CKM2(int id) {
-    std::pair<int, int> pair = quark_pair(id);
-    return coupSMPtr->V2CKMgen(pair.first, pair.second);
+    auto [up, down] = current_of(id);
+    return coupSMPtr->V2CKMid(up, down);
 }
 
-auto get_up_type(std::array<quark, 4> const& quarks) {
-    std::map<quark, int> map;
+auto get_up_type(std::array<int, 4> const& quarks) {
+    std::map<int, int> map;
     for (auto quark : quarks) if (is_up_type(quark)) ++map[quark];
     for (auto pair : map) if (pair.second == 1 || pair.second == 3) return pair.first;
     print("up type", "do not end up here", quarks);
-    return quark::top;
+    return int(pdg::top);
 }
 
-auto get_down_type(std::array<quark, 4> const& quarks) {
-    std::map<quark, int> map;
+auto get_down_type(std::array<int, 4> const& quarks) {
+    std::map<int, int> map;
     for (auto quark : quarks) if (is_down_type(quark)) ++map[quark];
     for (auto pair : map) if (pair.second == 1 || pair.second == 3) return pair.first;
     print("no result for", quarks);
-    return quark::top;
-}
-
-int up_idx(quark up) {
-    switch (up) {
-        case quark::up : return 1;
-        case quark::charm : return 2;
-        case quark::top : return 3;
-        default : print(up, "is not an up type");
-    }
-    return 0;
-}
-
-int up_idx(int up) {
-    switch (up) {
-        case 2 : return 1;
-        case 4 : return 2;
-        case 6 : return 3;
-        default : print(up, "is not an up type");
-    }
-    return 0;
-}
-
-int down_idx(quark down) {
-    switch (down) {
-        case quark::down : return 1;
-        case quark::strange : return 2;
-        case quark::bottom : return 3;
-        default : print(down, "is not an down type");
-    }
-    return 0;
-}
-
-int down_idx(int down) {
-    switch (down) {
-        case 1 : return 1;
-        case 3 : return 2;
-        case 5 : return 3;
-        default : print(down, "is not an down type");
-    }
-    return 0;
+    return int(pdg::top);
 }
 
 double MesonResonance::CKM2(int id_1, int id_2) {
-    if (id_1 == 431 && (id_2 == 221 || id_2 == 331)) return coupSMPtr->V2CKMgen(2, 2); // c -> s; the s sbar content is in the form factor
-    if (id_1 == 411 && (id_2 == 221 || id_2 == 331 || id_2 == 223)) return coupSMPtr->V2CKMgen(2, 1); // c -> d
-    if (id_1 == 521 && (id_2 == 221 || id_2 == 331 || id_2 == 223)) return coupSMPtr->V2CKMgen(1, 3); // b -> u
+    using namespace pdg;
+    if (id_1 == D_s && (id_2 == eta || id_2 == eta_prime)) return coupSMPtr->V2CKMid(charm, strange); // the s sbar content is in the form factor
+    if (id_1 == D_plus && (id_2 == eta || id_2 == eta_prime || id_2 == omega)) return coupSMPtr->V2CKMid(charm, down);
+    if (id_1 == B_plus && (id_2 == eta || id_2 == eta_prime || id_2 == omega)) return coupSMPtr->V2CKMid(up, bottom);
     auto pair_1 = quarks(id_1);
     auto pair_2 = quarks(id_2);
-    auto up = get_up_type({pair_1.first, pair_1.second, pair_2.first, pair_2.second});
-    auto down = get_down_type({pair_1.first, pair_1.second, pair_2.first, pair_2.second});
+    auto up_quark = get_up_type({pair_1.first, pair_1.second, pair_2.first, pair_2.second});
+    auto down_quark = get_down_type({pair_1.first, pair_1.second, pair_2.first, pair_2.second});
 
-    if (debug) print("In", idRes, id1Abs, id2Abs, id3Abs, "take CKM", up_idx(up), down_idx(down));
-    return coupSMPtr->V2CKMgen(up_idx(up), down_idx(down));
+    if (debug) print("In", idRes, id1Abs, id2Abs, id3Abs, "take CKM", up_quark, down_quark);
+    return coupSMPtr->V2CKMid(up_quark, down_quark);
 }
 
 void MesonResonance::calcPreFac(bool) {
@@ -338,7 +281,7 @@ double lambda(double a, double b, double c) {
 double electron_branching_ratio(Pythia8::ParticleDataEntry& particle) {
     double result = 0.;
     for_each(particle, [&result](Pythia8::DecayChannel const& channel) {
-        if (channel.multiplicity() == 2 && channel.product(0) == 11 && channel.product(1) == -11) result = channel.bRatio();
+        if (channel.multiplicity() == 2 && channel.product(0) == pdg::electron && channel.product(1) == -pdg::electron) result = channel.bRatio();
     });
     if (result == 0.) print("no e+ e- channel for", particle.id());
     return result;
@@ -373,15 +316,15 @@ void MesonResonance::calcWidth(bool test) {
     }
     switch (mult) {
         case 2 :
-            if (is_heavy_neutral_lepton(id1Abs) && id2Abs > 10 && id2Abs < 17) {
-                if (idRes == 443 || idRes == 553) {
+            if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id2Abs)) {
+                if (idRes == pdg::J_psi || idRes == pdg::Upsilon) {
                     // V -> N nubar_alpha, 1805.08567 app. D: |U_alpha|^2 Gamma(V -> nu nubar) with Gamma(V -> nu nubar) /
                     // Gamma(V -> e+ e-) of their eq. (D.1), times (1 - x)^2 (1 + x/2), x = m_N^2 / m_V^2, of a vector decaying
                     // through a V-A current into a massive and a massless fermion (as W -> l nu)
                     preFac *= sqr(1. - mr1) * (1. + mr1 / 2.);
                     preFac *= 27. * mHat / 8. / M_PI / sqr(coupSMPtr->alphaEM(sqr(mHat)));
                     auto term = 4. / 3. * coupSMPtr->sin2thetaW();
-                    preFac *= idRes == 443 ? sqr(1. - 2 * term) / 4. : sqr(1. - term);
+                    preFac *= idRes == pdg::J_psi ? sqr(1. - 2 * term) / 4. : sqr(1. - term);
                     widNow = preFac * electron_branching_ratio(*particlePtr) * particlePtr->mWidth();
                 } else {
                     preFac *= (mr1 + mr2 - sqr(mr2 - mr1)) * std::sqrt(lambda(1., mr1, mr2));
@@ -391,9 +334,9 @@ void MesonResonance::calcWidth(bool test) {
             } else print("Two-body for", id1Abs, "and", id2Abs, "not implemented");
             break;
         case 3 :
-            if (is_heavy_neutral_lepton(id1Abs) && id3Abs > 10 && id3Abs < 17 && id2Abs > 20) {
+            if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id3Abs) && id2Abs > 20) {
                 preFac *= sqr(mHat) / 8. / sqr(M_PI) * clebsch_gordan_2(id2Abs) * CKM2(idRes, id2Abs);
-                if (is_vector(id2Abs)) preFac *= sqr(mHat) / sqr(mf2);
+                if (is_vector_meson(id2Abs)) preFac *= sqr(mHat) / sqr(mf2);
                 if (debug) print("preFac", preFac);
                 widNow = preFac * three_body_width.get_width(idRes, id1Abs, id2Abs, id3Abs);
             } else print("Three-body for", id1Abs, ",", id2Abs, ", and", id3Abs, "not implemented");
@@ -475,27 +418,14 @@ bool spin_one(int id) {
     return id % 10 == 3;
 }
 
-// the up- and down-type quarks of the charged current that makes a meson
-std::pair<int, int> current_of(int meson) {
-    switch (meson) {
-        case 211 : case 213 : case 20213 : return {2, 1};
-        case 321 : case 323 : return {2, 3};
-        case 411 : case 413 : return {4, 1};
-        case 431 : case 433 : return {4, 3};
-        case 521 : return {2, 5};
-        case 541 : return {4, 5};
-        default : print("no charged current for meson", meson);
-    }
-    return {0, 0};
-}
-
 std::vector<int> charged_current_mesons(int up, int down) {
-    for (auto meson : {211, 321, 411, 431, 521, 541}) if (current_of(meson) == std::make_pair(up, down)) {
+    for (auto meson : {pdg::pi_plus, pdg::K_plus, pdg::D_plus, pdg::D_s, pdg::B_plus, pdg::B_c}) if (current_of(meson) == std::make_pair(up, down)) {
+        using namespace pdg;
         switch (meson) {
-            case 211 : return {211, 213, 20213};
-            case 321 : return {321, 323};
-            case 411 : return {411, 413};
-            case 431 : return {431, 433};
+            case pi_plus : return {pi_plus, rho_plus, a_1_plus};
+            case K_plus : return {K_plus, K_star_plus};
+            case D_plus : return {D_plus, D_star_plus};
+            case D_s : return {D_s, D_s_star};
             default : return {meson};
         }
     }
@@ -504,10 +434,11 @@ std::vector<int> charged_current_mesons(int up, int down) {
 
 // neutral-current mesons of a quark flavour; u ubar and d dbar share the light ones (listed under d)
 std::vector<int> neutral_current_mesons(int quark) {
+    using namespace pdg;
     switch (quark) {
-        case 1 : return {111, 221, 331, 113, 223, 20113};
-        case 3 : return {333};
-        case 4 : return {441, 443};
+        case down : return {pi_0, eta, eta_prime, rho_0, omega, a_1_0};
+        case strange : return {phi};
+        case charm : return {eta_c, J_psi};
         default : return {};
     }
 }
@@ -516,15 +447,16 @@ std::vector<int> neutral_current_mesons(int quark) {
 // functions are saturated by pi, pi pi and 3 pi below about 1 GeV; s sbar by the phi below about 1.5 GeV; heavy
 // currents: D pi, D K, B pi, B_c pi and D Dbar, B Bbar thresholds.
 double remainder_threshold(int up, int down) {
-    if (up == 4) return down == 1 ? 2.01 : down == 3 ? 2.36 : 6.42;
-    return down == 5 ? 5.42 : 1.;
+    if (up == pdg::charm) return down == pdg::down ? 2.01 : down == pdg::strange ? 2.36 : 6.42;
+    return down == pdg::bottom ? 5.42 : 1.;
 }
 
 double remainder_threshold(int quark) {
+    using namespace pdg;
     switch (quark) {
-        case 1 : case 2 : return 1.;
-        case 3 : return 1.5;
-        case 4 : return 3.74;
+        case down : case up : return 1.;
+        case strange : return 1.5;
+        case charm : return 3.74;
         default : return 10.56;
     }
 }
@@ -542,7 +474,7 @@ double NeutrinoResonance::coupling(int neutrino) {
 }
 
 double NeutrinoResonance::qcd_factor() { // Delta_QCD of 1805.08567 with alpha_s(M_N) at three loops, frozen below m_tau where it is tested
-    auto alpha = alpha_strong.alphaS(sqr(std::max(mHat, particleDataPtr->m0(15)))) / M_PI;
+    auto alpha = alpha_strong.alphaS(sqr(std::max(mHat, particleDataPtr->m0(pdg::tau)))) / M_PI;
     return 1. + alpha + 5.2 * sqr(alpha) + 26.4 * cube(alpha);
 }
 
@@ -604,8 +536,8 @@ double NeutrinoResonance::remainder_charged(int lepton, int up, int down) {
 
 double NeutrinoResonance::remainder_neutral(int neutrino, int quark) {
     if (mHat < remainder_threshold(quark)) return 0.;
-    auto family = quark == 2 ? 1 : quark;
-    auto inclusive = width_neutral_fermions(neutrino, family) + (family == 1 ? width_neutral_fermions(neutrino, 2) : 0.);
+    auto family = quark == pdg::up ? pdg::down : quark;
+    auto inclusive = width_neutral_fermions(neutrino, family) + (family == pdg::down ? width_neutral_fermions(neutrino, pdg::up) : 0.);
     auto rest = inclusive;
     for (auto meson : neutral_current_mesons(family)) rest -= width_neutral_meson(neutrino, meson);
     return rest > 0. ? rest * width_neutral_fermions(neutrino, quark) / inclusive : 0.;
@@ -617,7 +549,7 @@ bool NeutrinoResonance::allowCalc() {
     particlePtr->clearChannels();
     for (auto lepton : charge_leptons()) {
         for (auto lepton_2 : charge_leptons()) if (lepton_2 != lepton) particlePtr->addChannel(1, 0., 94, -lepton_2, lepton_2 + 1, lepton);
-        for (auto up : {2, 4}) for (auto down : {1, 3, 5}) {
+        for (auto up : {pdg::up, pdg::charm}) for (auto down : down_type()) {
             for (auto meson : charged_current_mesons(up, down)) particlePtr->addChannel(1, 0., 0, lepton, meson);
             particlePtr->addChannel(1, 0., 94, -down, up, lepton);
         }
@@ -625,8 +557,8 @@ bool NeutrinoResonance::allowCalc() {
     for (auto neutrino : neutral_leptons()) {
         for (auto neutrino_2 : neutral_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, neutrino_2, -neutrino_2);
         for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -lepton);
-        for (auto quark : {1, 3, 4}) for (auto meson : neutral_current_mesons(quark)) particlePtr->addChannel(1, 0., 0, neutrino, meson);
-        for (auto quark : {1, 2, 3, 4, 5}) particlePtr->addChannel(1, 0., 93, neutrino, quark, -quark);
+        for (auto quark : {pdg::down, pdg::strange, pdg::charm}) for (auto meson : neutral_current_mesons(quark)) particlePtr->addChannel(1, 0., 0, neutrino, meson);
+        for (auto quark : {pdg::down, pdg::up, pdg::strange, pdg::charm, pdg::bottom}) particlePtr->addChannel(1, 0., 93, neutrino, quark, -quark);
     }
     if (majorana) add_charge_conjugates();
     return true;
@@ -652,7 +584,7 @@ void NeutrinoResonance::initConstants() {
 }
 
 double NeutrinoResonance::CKM2(int up, int down) {
-    return coupSMPtr->V2CKMgen(up_idx(up), down_idx(down));
+    return coupSMPtr->V2CKMid(up, down);
 }
 
 double NeutrinoResonance::Cf1(int neutrino, int fermion) {
@@ -677,13 +609,14 @@ void NeutrinoResonance::calcPreFac(bool) {
 }
 
 double NeutrinoResonance::get_mass(int id) {
+    using namespace pdg;
     switch (id) {
-        case 1 : return settingsPtr->parm("ParticleData:mdRun");
-        case 2 : return settingsPtr->parm("ParticleData:muRun");
-        case 3 : return settingsPtr->parm("ParticleData:msRun");
-        case 4 : return settingsPtr->parm("ParticleData:mcRun");
-        case 5 : return settingsPtr->parm("ParticleData:mbRun");
-        case 6 : return settingsPtr->parm("ParticleData:mtRun");
+        case down : return settingsPtr->parm("ParticleData:mdRun");
+        case up : return settingsPtr->parm("ParticleData:muRun");
+        case strange : return settingsPtr->parm("ParticleData:msRun");
+        case charm : return settingsPtr->parm("ParticleData:mcRun");
+        case bottom : return settingsPtr->parm("ParticleData:mbRun");
+        case top : return settingsPtr->parm("ParticleData:mtRun");
         default : return particleDataPtr->m0(id);
     }
 }

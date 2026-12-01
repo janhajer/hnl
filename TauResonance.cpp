@@ -23,10 +23,6 @@ double kallen(double a, double b, double c) {
     return sqr(a) + sqr(b) + sqr(c) - 2. * a * b - 2. * a * c - 2. * b * c;
 }
 
-bool is_vector_meson(int meson) {
-    return meson == 213 || meson == 323;
-}
-
 }
 
 // Gamma(tau -> N h_P) and Gamma(tau -> N h_V) of 1805.08567 without G_F^2 |V_UD|^2 |U_tau|^2
@@ -64,7 +60,7 @@ double tau_leptonic_width(double m_tau, double m_a, double m_b, double m_c) {
 TauResonance::TauResonance(Pythia8::Pythia& pythia, std::function<double (int id_heavy, int id_light)> const& neutrino_coupling_) :
     neutrino_coupling(neutrino_coupling_) {
     set_physics_inputs(pythia);
-    initBasic(15);
+    initBasic(pdg::tau);
     particlePtr = pythia.particleData.particleDataEntryPtr(idRes);
     tau0_sm = particlePtr->tau0();
 }
@@ -103,9 +99,9 @@ bool TauResonance::initBSM() {
 bool TauResonance::allowCalc() {
     if (channels_added) return true; // init() runs in the constructor of Pythia's resonance list and in pythia.init()
     for (auto neutrino : heavy_neutral_leptons()) {
-        for (auto meson : {211, 321, 213, 323}) particlePtr->addChannel(1, 0., 0, neutrino, -meson);
-        for (auto lepton : {11, 13}) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -(lepton + 1));
-        for (auto lepton : {11, 13}) particlePtr->addChannel(1, 0., 0, 16, lepton, neutrino);
+        for (auto meson : {pdg::pi_plus, pdg::K_plus, pdg::rho_plus, pdg::K_star_plus}) particlePtr->addChannel(1, 0., 0, neutrino, -meson);
+        for (auto lepton : {pdg::electron, pdg::muon}) particlePtr->addChannel(1, 0., 0, neutrino, lepton, -(lepton + 1));
+        for (auto lepton : {pdg::electron, pdg::muon}) particlePtr->addChannel(1, 0., 0, pdg::nu_tau, lepton, neutrino);
     }
     channels_added = true;
     return true;
@@ -122,13 +118,13 @@ void TauResonance::calcWidth(bool) {
     double G_F2 = sqr(coupSMPtr->GF());
     if (channel.multiplicity() == 2) { // N h
         int neutrino = channel.product(0), meson = std::abs(channel.product(1));
-        double coupling = neutrino_coupling(neutrino, 16);
+        double coupling = neutrino_coupling(neutrino, pdg::nu_tau);
         if (coupling <= 0.) return;
-        double V2 = meson == 211 || meson == 213 ? coupSMPtr->V2CKMgen(1, 1) : coupSMPtr->V2CKMgen(1, 2);
+        double V2 = coupSMPtr->V2CKMid(pdg::up, meson == pdg::pi_plus || meson == pdg::rho_plus ? pdg::down : pdg::strange);
         widNow = G_F2 * V2 * coupling * tau_meson_width(m_tau, particleDataPtr->m0(neutrino), meson, particleDataPtr->m0(meson));
     } else if (is_heavy_neutral_lepton(channel.product(0))) { // N l nubar_l
         int neutrino = channel.product(0), lepton = channel.product(1);
-        double coupling = neutrino_coupling(neutrino, 16);
+        double coupling = neutrino_coupling(neutrino, pdg::nu_tau);
         if (coupling <= 0.) return;
         widNow = G_F2 * coupling * tau_leptonic_width(m_tau, particleDataPtr->m0(neutrino), particleDataPtr->m0(lepton), 0.);
     } else { // nu_tau l N

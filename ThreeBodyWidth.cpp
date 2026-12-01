@@ -195,13 +195,12 @@ double MesonThreeBodyWidth::get_width(int from_id_, int neutrino_id, int to_id_,
     auto id_lepton = std::abs(lepton_id_);
     auto id_neutrino = std::abs(neutrino_id);
 
-    if (id_from < 100 || id_from > 1000) print("id from", id_from);
-    if (id_to < 100 || id_to > 1000) print("id to", id_to);
-    if (id_lepton < 10 || id_lepton > 20) print("id lepton", id_lepton);
-    if (id_neutrino < 1E5) print("id neutrino", id_neutrino);
+    if (!is_meson(id_from)) print("id from", id_from);
+    if (!is_meson(id_to)) print("id to", id_to);
+    if (!is_lepton(id_lepton)) print("id lepton", id_lepton);
+    if (!is_heavy_neutral_lepton(id_neutrino)) print("id neutrino", id_neutrino);
 
-    if (id_to > id_from && id_from != 130 && id_to != 211) print("decaying", id_from, "to", id_to);
-    if (id_lepton > 20 || id_lepton < 10) print("lepton?", id_lepton);
+    if (id_to > id_from && id_from != pdg::K_L && id_to != pdg::pi_plus) print("decaying", id_from, "to", id_to);
 
     mHat = particle_data->m0(id_from);
     m_to = particle_data->m0(id_to);
@@ -226,7 +225,7 @@ std::array<double, 4> MesonThreeBodyWidth::form_factors(int from_id_, int to_id_
     id_to = std::abs(to_id_);
     mHat = particle_data->m0(id_from);
     m_to = particle_data->m0(id_to);
-    if (is_vector(id_to)) return vector_form_factors(q2);
+    if (is_vector_meson(id_to)) return vector_form_factors(q2);
     return {form_factor_plus(q2), form_factor_0(q2), 0., 0.};
 }
 
@@ -280,7 +279,7 @@ double MesonThreeBodyWidth::function(double xi) const {
     double Gmxi = Gm(xi);
     double xi2 = sqr(xi);
     double xi3 = xi2 * xi;
-    if (!is_vector(id_to)) {
+    if (!is_vector_meson(id_to)) {
         double ffp2q2 = sqr(form_factor_plus(q2));
         double term1 = ffp2q2 * cube(Lambdaxi) / 3. / xi3;
         double term2 = ffp2q2 * Lambdaxi * Gmxi * lambda(1., mr_h, xi) / 2. / xi3;
@@ -312,13 +311,14 @@ void NeutrinoThreeBodyWidth::set_pointers(Pythia8::ParticleData* particle_data_,
 }
 
 double NeutrinoThreeBodyWidth::get_mass(int id) const {
+    using namespace pdg;
     switch (id) {
-    case 1 : return settings->parm("ParticleData:mdRun");
-    case 2 : return settings->parm("ParticleData:muRun");
-    case 3 : return settings->parm("ParticleData:msRun");
-    case 4 : return settings->parm("ParticleData:mcRun");
-    case 5 : return settings->parm("ParticleData:mbRun");
-    case 6 : return settings->parm("ParticleData:mtRun");
+    case down : return settings->parm("ParticleData:mdRun");
+    case up : return settings->parm("ParticleData:muRun");
+    case strange : return settings->parm("ParticleData:msRun");
+    case charm : return settings->parm("ParticleData:mcRun");
+    case bottom : return settings->parm("ParticleData:mbRun");
+    case top : return settings->parm("ParticleData:mtRun");
     default : return particle_data->m0(id);
     }
 }
@@ -326,10 +326,10 @@ double NeutrinoThreeBodyWidth::get_mass(int id) const {
 double NeutrinoThreeBodyWidth::get_width(int id_from, int id_lepton, int id_up, int id_down) {
     if (debug) print("get_width", id_from, "to", id_up, "with", id_down, "and", id_lepton);
 
-    if (id_from < 1E5) print("id neutrino", id_lepton);
-    if (id_lepton < 10 || id_lepton > 20) print("id lepton", id_lepton);
-    if (id_down > 20) print("id down", id_down);
-    if (id_up > 20) print("id up", id_up);
+    if (!is_heavy_neutral_lepton(id_from)) print("id neutrino", id_from);
+    if (!is_lepton(id_lepton)) print("id lepton", id_lepton);
+    if (!is_quark(id_down) && !is_lepton(id_down)) print("id down", id_down);
+    if (!is_quark(id_up) && !is_lepton(id_up)) print("id up", id_up);
 
     auto m_from = get_mass(id_from);
 

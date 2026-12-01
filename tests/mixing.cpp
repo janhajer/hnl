@@ -17,6 +17,7 @@
 #include "BaryonDecays.hh"
 #include "ResonanceWidths.hh"
 #include "TauResonance.hh"
+#include "id.hh"
 #include "pythia.hh"
 
 using Catch::Matchers::WithinRel;
@@ -33,8 +34,8 @@ Widths widths(int source, std::function<double (int, int)> const& coupling, doub
     if (source == id_N) pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, coupling, m_N, id_N));
     else {
         for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, m_N);
-        if (source == 15) pythia.addResonancePtr(std::make_shared<hnl::TauResonance>(pythia, coupling));
-        else if (source == 5122) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, coupling, source));
+        if (source == hnl::pdg::tau) pythia.addResonancePtr(std::make_shared<hnl::TauResonance>(pythia, coupling));
+        else if (source == hnl::pdg::Lambda_b) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, coupling, source));
         else pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, coupling, source));
     }
     pythia.init();
@@ -67,10 +68,10 @@ double check_equal(Widths const& result, Widths const& expected) {
     return total;
 }
 
-int const id_N = hnl::heavy_neutral_tau;
+int const id_N = hnl::pdg::N_tau;
 
 // (source, m_N [GeV]): HNL decays, production in D_s, B+, B_c, Lambda_b and tau decays
-std::vector<std::pair<int, double>> const cases{{id_N, 0.5}, {id_N, 1.5}, {id_N, 3.}, {id_N, 5.}, {431, 0.5}, {521, 1.}, {521, 3.}, {541, 2.}, {5122, 2.}, {15, 1.}};
+std::vector<std::pair<int, double>> const cases{{id_N, 0.5}, {id_N, 1.5}, {id_N, 3.}, {id_N, 5.}, {hnl::pdg::D_s, 0.5}, {hnl::pdg::B_plus, 1.}, {hnl::pdg::B_plus, 3.}, {hnl::pdg::B_c, 2.}, {hnl::pdg::Lambda_b, 2.}, {hnl::pdg::tau, 1.}};
 
 }
 
@@ -88,7 +89,7 @@ TEST_CASE("HNL widths with several mixings are sums over the flavours", "[mixing
 
 TEST_CASE("HNL widths with a single mixing are those of neutrino_coupling", "[mixing]") {
     double const U2 = 0.01;
-    std::vector<std::pair<int, int>> const hnls{{0, hnl::heavy_neutral_electron}, {1, hnl::heavy_neutral_muon}, {2, hnl::heavy_neutral_tau}};
+    std::vector<std::pair<int, int>> const hnls{{0, hnl::pdg::N_e}, {1, hnl::pdg::N_mu}, {2, hnl::pdg::N_tau}};
     for (auto [flavour, id] : hnls) for (auto [source, m_N] : cases) {
         if (source == id_N) source = id;
         INFO("HNL " << id << ", source " << source << ", m_N " << m_N);

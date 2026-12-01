@@ -58,7 +58,7 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
     restore();
     int id = ids[0];
     auto entry = particle_data->particleDataEntryPtr(id);
-    if (line == forced || (force_tau && std::abs(id) == 15)) for (int pos = 0; pos < entry->sizeChannels(); ++pos) if (!has_neutrino(entry->channel(pos))) {
+    if (line == forced || (force_tau && std::abs(id) == pdg::tau)) for (int pos = 0; pos < entry->sizeChannels(); ++pos) if (!has_neutrino(entry->channel(pos))) {
         switched_off.emplace_back(entry, pos, entry->channel(pos).onMode());
         entry->channel(pos).onMode(0);
     }
@@ -76,7 +76,7 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
         int product = channel.product(pos);
         products.push_back(id < 0 && particle_data->hasAnti(product) ? -product : product);
     }
-    if (std::abs(id) == 15) {
+    if (std::abs(id) == pdg::tau) {
         std::vector<double> product_masses;
         std::vector<Pythia8::Vec4> product_momenta;
         if (!tau_decay(products, masses[0], product_masses, product_momenta)) return false;
@@ -122,12 +122,12 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
 }
 
 double MesonDecays::matrix_element(int id_from, int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
-    if (std::abs(id_from) == 5122) return lambda_b_matrix_element(p, p_to, k_l, k_N); // Lambda_b -> Lambda_c l N
-    if (std::abs(id_from) == 4122) return lambda_c_matrix_element(p, p_to, k_l, k_N); // Lambda_c -> Lambda l N
+    if (std::abs(id_from) == pdg::Lambda_b) return lambda_b_matrix_element(p, p_to, k_l, k_N); // Lambda_b -> Lambda_c l N
+    if (std::abs(id_from) == pdg::Lambda_c) return lambda_c_matrix_element(p, p_to, k_l, k_N); // Lambda_c -> Lambda l N
     auto P = p + p_to;
     auto q = p - p_to;
     auto form_factors = three_body_width.form_factors(id_from, id_to, q.m2Calc());
-    if (!is_vector(std::abs(id_to))) { // eq. 22 of 1805.08567
+    if (!is_vector_meson(std::abs(id_to))) { // eq. 22 of 1805.08567
         double f_minus = (form_factors[1] - form_factors[0]) * (p.m2Calc() - p_to.m2Calc()) / q.m2Calc();
         auto h = form_factors[0] * P + f_minus * q;
         return 2. * (k_l * h) * (k_N * h) - (h * h) * (k_l * k_N);
@@ -224,7 +224,7 @@ bool MesonDecays::tau_decay(std::vector<int> const& products, double m_tau, std:
         k_b.bst(ab);
         return tau_leptonic_matrix_element(p, k_a, k_b, k_c) * p_c * p_a / m_ab;
     };
-    auto key = std::make_tuple(15, std::abs(products[0]), std::abs(products[2]), int(1e4 * m_b), int(1e4 * (m_a + m_c)));
+    auto key = std::make_tuple(int(pdg::tau), std::abs(products[0]), std::abs(products[2]), int(1e4 * m_b), int(1e4 * (m_a + m_c)));
     if (!max_weight.count(key)) {
         double max = 0.;
         for (int point = 0; point < 10000; ++point) max = std::max(max, random_weight());

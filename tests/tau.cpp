@@ -13,6 +13,7 @@
 
 #include "PhysicsInputs.hh"
 #include "TauResonance.hh"
+#include "id.hh"
 #include "pythia.hh"
 
 using Catch::Matchers::WithinRel;
@@ -65,19 +66,21 @@ TEST_CASE("tau -> N l nubar and tau -> nu_tau l N reproduce the integrals of 180
 }
 
 TEST_CASE("tau -> N pi and N K of a light HNL reproduce the measured tau -> nu pi and nu K", "[tau]") {
+    using namespace hnl::pdg;
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_physics_inputs(pythia);
     pythia.readString("Print:quiet = on");
     pythia.init();
-    double width = hnl::tau_to_Gamma(pythia.particleData.tau0(15));
+    double width = hnl::tau_to_Gamma(pythia.particleData.tau0(tau));
     double G_F2 = std::pow(pythia.coupSM.GF(), 2);
-    double pi = G_F2 * pythia.coupSM.V2CKMgen(1, 1) * hnl::tau_meson_width(m_tau, 1e-4, 211, pythia.particleData.m0(211));
-    double K = G_F2 * pythia.coupSM.V2CKMgen(1, 2) * hnl::tau_meson_width(m_tau, 1e-4, 321, pythia.particleData.m0(321));
+    double pi = G_F2 * pythia.coupSM.V2CKMid(up, down) * hnl::tau_meson_width(m_tau, 1e-4, pi_plus, pythia.particleData.m0(pi_plus));
+    double K = G_F2 * pythia.coupSM.V2CKMid(up, strange) * hnl::tau_meson_width(m_tau, 1e-4, K_plus, pythia.particleData.m0(K_plus));
     CHECK_THAT(pi / width, WithinRel(0.1082, 0.02)); // PDG 2025: 10.82(5)%
     CHECK_THAT(K / width, WithinRel(0.00696, 0.03)); // PDG 2025: 0.696(10)%
 }
 
 TEST_CASE("tau branching ratios of D_s, D+, B+ and B0 are those of PDG 2025", "[tau]") {
+    using namespace hnl::pdg;
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_physics_inputs(pythia);
     hnl::set_physics_inputs(pythia); // the resonance constructors call it several times
@@ -86,18 +89,18 @@ TEST_CASE("tau branching ratios of D_s, D+, B+ and B0 are those of PDG 2025", "[
         auto entry = pythia.particleData.particleDataEntryPtr(id);
         for (int i = 0; i < entry->sizeChannels(); ++i) {
             auto const& channel = entry->channel(i);
-            bool tau = false, neutrino = false;
+            bool semitauonic_tau = false, neutrino = false;
             for (int j = 0; j < channel.multiplicity(); ++j) {
-                tau = tau || channel.product(j) == -15;
-                neutrino = neutrino || channel.product(j) == 16;
+                semitauonic_tau = semitauonic_tau || channel.product(j) == -hnl::pdg::tau;
+                neutrino = neutrino || channel.product(j) == hnl::pdg::nu_tau;
             }
-            if (!semitauonic_only || (tau && neutrino)) result += channel.bRatio();
+            if (!semitauonic_only || (semitauonic_tau && neutrino)) result += channel.bRatio();
         }
         return result;
     };
-    CHECK_THAT(sum(431, true), WithinRel(0.0539, 1e-9));
-    CHECK_THAT(sum(411, true), WithinRel(0.00120, 1e-9));
-    CHECK_THAT(sum(521, true), WithinRel(0.02519, 1e-9));
-    CHECK_THAT(sum(511, true), WithinRel(0.02333, 1e-9));
-    for (int id : {431, 411, 521, 511}) CHECK_THAT(sum(id, false), WithinRel(1., 1e-9));
+    CHECK_THAT(sum(D_s, true), WithinRel(0.0539, 1e-9));
+    CHECK_THAT(sum(D_plus, true), WithinRel(0.00120, 1e-9));
+    CHECK_THAT(sum(B_plus, true), WithinRel(0.02519, 1e-9));
+    CHECK_THAT(sum(B_0, true), WithinRel(0.02333, 1e-9));
+    for (int id : {D_s, D_plus, B_plus, B_0}) CHECK_THAT(sum(id, false), WithinRel(1., 1e-9));
 }

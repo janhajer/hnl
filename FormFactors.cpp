@@ -72,7 +72,7 @@ struct BCL {
 //     in the width (clebsch_gordan_2).
 std::array<double, 2> K_pi(int id_from, double q2) {
     auto t = q2 / sqr(0.13957039); // m_pi+, PDG
-    auto f_0 = 0.9698 * (id_from == 321 ? 1.029 : 1.);
+    auto f_0 = 0.9698 * (id_from == pdg::K_plus ? 1.029 : 1.);
     return {f_0 * (1. + 25.04e-3 * t + 1.57e-3 / 2. * sqr(t)), f_0 * (1. + 15.90e-3 * t)};
 }
 
@@ -96,9 +96,9 @@ BCL const& D_pi() {
 //     D_s -> eta': the same light-cone sum rules (Duplancic, Melic, arXiv:1508.05287, eq. (5.4) and section 6:
 //     f_+(0) = 0.557, alpha = 0.20), normalised to B(D_s+ -> eta' e+ nu) = 8.1(4) e-3 (PDG 2025).
 std::array<double, 2> D_s_eta(int id_to, double q2) {
-    auto const norm = id_to == 221 ? 0.9716 : 1.0086; // sqrt(PDG / this shape): 2.27 % / 2.405 %, 8.1e-3 / 7.962e-3
-    auto f_0 = (id_to == 221 ? 0.495 : 0.557) * norm;
-    auto alpha = id_to == 221 ? 0.198 : 0.20;
+    auto const norm = id_to == pdg::eta ? 0.9716 : 1.0086; // sqrt(PDG / this shape): 2.27 % / 2.405 %, 8.1e-3 / 7.962e-3
+    auto f_0 = (id_to == pdg::eta ? 0.495 : 0.557) * norm;
+    auto alpha = id_to == pdg::eta ? 0.198 : 0.20;
     auto q_r = q2 / sqr(2.112);
     return {f_0 / (1. - q_r) / (1. - alpha * q_r), f_0};
 }
@@ -107,7 +107,7 @@ std::array<double, 2> D_s_eta(int id_to, double q2) {
 // phi = 39.3(1.0) deg (Feldmann, Kroll, Stech, hep-ph/9802409, their average)
 double light_content(int id_to) {
     auto const phi = 39.3 * M_PI / 180.;
-    return (id_to == 221 ? std::cos(phi) : std::sin(phi)) / M_SQRT2;
+    return (id_to == pdg::eta ? std::cos(phi) : std::sin(phi)) / M_SQRT2;
 }
 
 // --- D+ -> eta, eta': D -> pi for the d dbar component, as B+ -> eta, eta' below
@@ -184,10 +184,10 @@ double IKS_pole(double q2, double f0, double f_max, double m_H) {
 
 std::array<double, 2> B_c_heavy(int id_to, double q2, double m_from, double m_to) {
     double f_plus = 0., f_minus = 0.;
-    if (id_to == 531) {
+    if (id_to == pdg::B_s) {
         f_plus = IKS(q2, -0.61, 1.73, -0.09);
         f_minus = IKS(q2, 1.83, 2.21, 0.07);
-    } else if (id_to == 511) {
+    } else if (id_to == pdg::B_0) {
         f_plus = IKS_pole(q2, -0.58, -0.96, 5.2797);
         f_minus = IKS_pole(q2, 2.14, 2.98, 5.2797);
     } else { // D0
@@ -234,7 +234,7 @@ std::array<double, 4> D_K_star(double q2) {
 //     follows by isospin; the omega uses the rho shape.
 std::array<double, 4> D_rho(int id_to, double q2) {
     static MelikhovStech const ms{0.90, 0.66, 0.59, 0.49, 0.46, 0.36, 0.50, 0.89, 0., 0., 0., 0., 1.870, 2.010};
-    return scaled(ms(q2), id_to == 223 ? 0.8883 : 0.9210); // sqrt(1.69e-3 / 2.142e-3), sqrt(1.87e-3 / 2.204e-3)
+    return scaled(ms(q2), id_to == pdg::omega ? 0.8883 : 0.9210); // sqrt(1.69e-3 / 2.142e-3), sqrt(1.87e-3 / 2.204e-3)
 }
 
 std::array<double, 4> D_s_K_star(double q2) {
@@ -253,13 +253,13 @@ std::array<double, 4> D_s_phi(double q2) {
 std::array<double, 4> B_c_heavy_star(int id_to, double q2) {
     double const m_P = 6.27447;
     double m_V = 0., A1 = 0., A2 = 0., A3 = 0., V = 0.;
-    if (id_to == 533) {
+    if (id_to == pdg::B_s_star) {
         m_V = 5.4154;
         A1 = IKS(q2, -0.33, 1.86, 0.13);
         A2 = IKS(q2, 0.40, 3.44, -107.);
         A3 = IKS(q2, 10.4, 1.73, -0.09);
         V = IKS(q2, 3.25, 1.76, -0.052);
-    } else if (id_to == 513) {
+    } else if (id_to == pdg::B_star_0) {
         m_V = 5.32471;
         A1 = IKS_pole(q2, -0.27, -0.42, m_V);
         A2 = IKS_pole(q2, 0.60, 0.49, m_V);
@@ -446,19 +446,20 @@ std::array<double, 2> pseudoscalar_form_factors(int id_from, int id_to, double q
     auto bcl = [q2](BCL const& fit) -> std::array<double, 2> {
         return {fit.f_plus(q2), fit.f_0(q2)};
     };
+    using namespace pdg;
     if (is_K(id_from) && is_pi(id_to)) return K_pi(id_from, q2);
     if (is_D(id_from) && is_K(id_to)) return bcl(D_K());
     if (is_D(id_from) && is_pi(id_to)) return bcl(D_pi());
     if (is_D_s(id_from) && is_eta(id_to)) return D_s_eta(id_to, q2);
-    if (id_from == 411 && is_eta(id_to)) return D_eta(id_to, q2);
+    if (id_from == D_plus && is_eta(id_to)) return D_eta(id_to, q2);
     if (is_D_s(id_from) && is_K(id_to)) return D_s_K(q2);
     if (is_B(id_from) && is_pi(id_to)) return bcl(B_pi());
-    if (id_from == 521 && is_eta(id_to)) return B_eta(id_to, q2);
+    if (id_from == B_plus && is_eta(id_to)) return B_eta(id_to, q2);
     if (is_B_s(id_from) && is_K(id_to)) return bcl(B_s_K());
     if (is_B(id_from) && is_D(id_to)) return bcl(B_D());
     if (is_B_s(id_from) && is_D_s(id_to)) return bcl(B_s_D_s());
-    if (is_B_c(id_from) && id_to == 441) return B_c_eta_c(q2, m_from, m_to);
-    if (is_B_c(id_from) && (id_to == 531 || id_to == 511 || id_to == 421)) return B_c_heavy(id_to, q2, m_from, m_to);
+    if (is_B_c(id_from) && id_to == eta_c) return B_c_eta_c(q2, m_from, m_to);
+    if (is_B_c(id_from) && (id_to == B_s || id_to == B_0 || id_to == D_0)) return B_c_heavy(id_to, q2, m_from, m_to);
     print("no form factors for", id_from, "->", id_to);
     return {0., 0.};
 }
@@ -466,17 +467,18 @@ std::array<double, 2> pseudoscalar_form_factors(int id_from, int id_to, double q
 namespace {
 
 std::array<double, 4> fit_vector_form_factors(int id_from, int id_to, double q2) {
+    using namespace pdg;
     if (is_D(id_from) && is_K_star(id_to)) return D_K_star(q2);
-    if (is_D(id_from) && (is_rho(id_to) || id_to == 223)) return D_rho(id_to, q2);
+    if (is_D(id_from) && (is_rho(id_to) || id_to == omega)) return D_rho(id_to, q2);
     if (is_D_s(id_from) && is_K_star(id_to)) return D_s_K_star(q2);
-    if (is_D_s(id_from) && id_to == 333) return D_s_phi(q2);
+    if (is_D_s(id_from) && id_to == phi) return D_s_phi(q2);
     if (is_B(id_from) && is_D_star(id_to)) return B_D_star()(q2);
     if (is_B(id_from) && is_rho(id_to)) return B_rho()(q2);
-    if (id_from == 521 && id_to == 223) return B_omega()(q2);
+    if (id_from == B_plus && id_to == omega) return B_omega()(q2);
     if (is_B_s(id_from) && is_D_s_star(id_to)) return B_s_D_s_star()(q2);
     if (is_B_s(id_from) && is_K_star(id_to)) return B_s_K_star()(q2);
-    if (is_B_c(id_from) && id_to == 443) return B_c_J_psi()(q2);
-    if (is_B_c(id_from) && (id_to == 533 || id_to == 513 || id_to == 423)) return B_c_heavy_star(id_to, q2);
+    if (is_B_c(id_from) && id_to == J_psi) return B_c_J_psi()(q2);
+    if (is_B_c(id_from) && (id_to == B_s_star || id_to == B_star_0 || id_to == D_star_0)) return B_c_heavy_star(id_to, q2);
     print("no form factors for", id_from, "->", id_to);
     return {0., 0., 0., 0.};
 }

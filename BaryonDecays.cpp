@@ -273,10 +273,11 @@ bool BaryonResonance::initBSM() {
 
 bool BaryonResonance::allowCalc() {
     if (channels_added) return true; // init() runs in the constructor of Pythia's resonance list and in pythia.init()
-    if (idRes == 5122) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons())
-        particlePtr->addChannel(1, 0., 0, neutrino, lepton, 4122);
-    if (idRes == 4122) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : {11, 13})
-        particlePtr->addChannel(1, 0., 0, neutrino, -lepton, 3122);
+    using namespace pdg;
+    if (idRes == Lambda_b) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons())
+        particlePtr->addChannel(1, 0., 0, neutrino, lepton, Lambda_c);
+    if (idRes == Lambda_c) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : {electron, muon})
+        particlePtr->addChannel(1, 0., 0, neutrino, -lepton, Lambda);
     channels_added = true;
     return true;
 }
@@ -292,8 +293,8 @@ void BaryonResonance::calcWidth(bool) {
     widNow = 0.;
     if (coupling <= 0.) return;
     double m_from = particleDataPtr->m0(idRes), m_to = particleDataPtr->m0(baryon), m_l = particleDataPtr->m0(lepton), m_N = particleDataPtr->m0(neutrino);
-    widNow = sqr(coupSMPtr->GF()) * coupling * (idRes == 4122 ? coupSMPtr->V2CKMgen(2, 2) * lambda_c_width(m_from, m_to, m_l, m_N)
-                                                              : coupSMPtr->V2CKMgen(2, 3) * lambda_b_width(m_from, m_to, m_l, m_N));
+    widNow = sqr(coupSMPtr->GF()) * coupling * (idRes == pdg::Lambda_c ? coupSMPtr->V2CKMid(pdg::charm, pdg::strange) * lambda_c_width(m_from, m_to, m_l, m_N)
+                                                                   : coupSMPtr->V2CKMid(pdg::charm, pdg::bottom) * lambda_b_width(m_from, m_to, m_l, m_N));
     sum += widNow;
 }
 
