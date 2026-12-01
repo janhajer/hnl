@@ -84,11 +84,12 @@ TEST_CASE("tau branching ratios of D_s, D+, B+ and B0 are those of PDG 2025", "[
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_physics_inputs(pythia);
     hnl::set_physics_inputs(pythia); // the resonance constructors call it several times
-    auto sum = [&](int id, bool semitauonic_only) {
+    auto sum = [&](int id, bool semitauonic_only, int sign = 1) {
         double result = 0.;
         auto entry = pythia.particleData.particleDataEntryPtr(id);
         for (int i = 0; i < entry->sizeChannels(); ++i) {
             auto const& channel = entry->channel(i);
+            if (channel.onMode() != 1 && channel.onMode() != (sign > 0 ? 2 : 3)) continue; // open for the particle (antiparticle)
             bool semitauonic_tau = false, neutrino = false;
             for (int j = 0; j < channel.multiplicity(); ++j) {
                 semitauonic_tau = semitauonic_tau || channel.product(j) == -hnl::pdg::tau;
@@ -102,5 +103,8 @@ TEST_CASE("tau branching ratios of D_s, D+, B+ and B0 are those of PDG 2025", "[
     CHECK_THAT(sum(D_plus, true), WithinRel(0.00120, 1e-9));
     CHECK_THAT(sum(B_plus, true), WithinRel(0.02519, 1e-9));
     CHECK_THAT(sum(B_0, true), WithinRel(0.02333, 1e-9));
-    for (int id : {D_s, D_plus, B_plus, B_0}) CHECK_THAT(sum(id, false), WithinRel(1., 1e-9));
+    for (int id : {D_s, D_plus, B_plus, B_0}) {
+        CHECK_THAT(sum(id, false, +1), WithinRel(1., 1e-9));
+        CHECK_THAT(sum(id, false, -1), WithinRel(1., 1e-3)); // Pythia's onMode 2 and 3 channels differ by 1e-4
+    }
 }
