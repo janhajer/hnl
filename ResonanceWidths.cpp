@@ -68,10 +68,8 @@ std::pair<int, int> current_of(int meson) {
 }
 
 bool MesonResonance::can_two_body() {
-    using namespace pdg;
-    if (idRes == Upsilon) return true;
-    if (idRes == J_psi) return true;
-    if (idRes == D_s) return true;
+    if (is_vector_quarkonium(idRes)) return true;
+    if (idRes == pdg::D_s) return true;
     auto qs = quarks(idRes);
     return (is_down_type(qs.first) && is_up_type(qs.second)) || (is_up_type(qs.first) && is_down_type(qs.second));
 }
@@ -140,7 +138,7 @@ bool MesonResonance::initBSM() {
 void MesonResonance::add_two_body() {
     if (!can_two_body()) return;
     // J/psi and Upsilon -> N nubar through the neutral current, charged mesons -> N l+
-    bool onium = idRes == pdg::J_psi || idRes == pdg::Upsilon;
+    bool onium = is_vector_quarkonium(idRes);
     for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, onium ? -(lepton + 1) : -lepton);
 }
 
@@ -317,7 +315,7 @@ void MesonResonance::calcWidth(bool test) {
     switch (mult) {
         case 2 :
             if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id2Abs)) {
-                if (idRes == pdg::J_psi || idRes == pdg::Upsilon) {
+                if (is_vector_quarkonium(idRes)) {
                     // V -> N nubar_alpha, 1805.08567 app. D: |U_alpha|^2 Gamma(V -> nu nubar) with Gamma(V -> nu nubar) /
                     // Gamma(V -> e+ e-) of their eq. (D.1), times (1 - x)^2 (1 + x/2), x = m_N^2 / m_V^2, of a vector decaying
                     // through a V-A current into a massive and a massless fermion (as W -> l nu)
@@ -418,18 +416,17 @@ bool spin_one(int id) {
     return id % 10 == 3;
 }
 
+// the charged mesons with a decay constant
+std::vector<int> charged_current_mesons() {
+    using namespace pdg;
+    return {pi_plus, rho_plus, a_1_plus, K_plus, K_star_plus, D_plus, D_star_plus, D_s, D_s_star, B_plus, B_c};
+}
+
+// the charged mesons made by the current of the quarks up and down
 std::vector<int> charged_current_mesons(int up, int down) {
-    for (auto meson : {pdg::pi_plus, pdg::K_plus, pdg::D_plus, pdg::D_s, pdg::B_plus, pdg::B_c}) if (current_of(meson) == std::make_pair(up, down)) {
-        using namespace pdg;
-        switch (meson) {
-            case pi_plus : return {pi_plus, rho_plus, a_1_plus};
-            case K_plus : return {K_plus, K_star_plus};
-            case D_plus : return {D_plus, D_star_plus};
-            case D_s : return {D_s, D_s_star};
-            default : return {meson};
-        }
-    }
-    return {};
+    std::vector<int> result;
+    for (auto meson : charged_current_mesons()) if (current_of(meson) == std::make_pair(up, down)) result.push_back(meson);
+    return result;
 }
 
 // neutral-current mesons of a quark flavour; u ubar and d dbar share the light ones (listed under d)

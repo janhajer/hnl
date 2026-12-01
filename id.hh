@@ -146,6 +146,11 @@ inline bool is_vector_meson(int id) {
     return id == rho_0 || id == rho_plus || id == omega || id == phi || id == K_star_0 || id == K_star_plus || id == D_star_plus || id == D_star_0 || id == D_s_star || id == J_psi || id == B_star_0 || id == B_star_plus || id == B_s_star || id == B_c_star || id == Upsilon;
 }
 
+// J/psi and Upsilon, which decay to N nubar through the neutral current
+inline bool is_vector_quarkonium(int id) {
+    return id == pdg::J_psi || id == pdg::Upsilon;
+}
+
 inline bool is_B_c_star(int id) {
     return id == pdg::B_c_star;
 }
