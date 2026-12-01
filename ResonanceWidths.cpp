@@ -148,7 +148,11 @@ void MesonResonance::add_three_body(int meson) {
     // (c -> s, d) and D0 (bbar -> ubar) l+ N
     using namespace pdg;
     if (particleDataPtr->hasAnti(meson) && idRes != B_c && !(idRes == D_s && (meson == K_0 || meson == K_star_0))) meson = -meson;
-    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, - lepton, meson);
+    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) {
+        particlePtr->addChannel(1, 0., 0, neutrino, - lepton, meson);
+        // K_L, K_S = (K0 -+ Kbar0) / sqrt(2) decay equally into pi- l+ N and pi+ l- N
+        if (!particleDataPtr->hasAnti(idRes)) particlePtr->addChannel(1, 0., 0, neutrino, lepton, particleDataPtr->hasAnti(meson) ? -meson : meson);
+    }
 }
 
 std::vector<int> MesonResonance::mesons() {
@@ -221,9 +225,10 @@ double NeutrinoResonance::correction_factor(int id) {
     return 0.;
 }
 
-double clebsch_gordan_2(int id) {
+double clebsch_gordan_2(int id_from, int id_to) {
     using namespace pdg;
-    return id == pi_0 || id == rho_0 || id == omega ? .5 : 1; // eta and eta' have their u ubar content in the form factor
+    if (id_from == K_L || id_from == K_S) return .5; // half the rate in each of the two charge channels
+    return id_to == pi_0 || id_to == rho_0 || id_to == omega ? .5 : 1; // eta and eta' have their u ubar content in the form factor
 }
 
 double MesonResonance::CKM2(int id) {
@@ -333,7 +338,7 @@ void MesonResonance::calcWidth(bool test) {
             break;
         case 3 :
             if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id3Abs) && id2Abs > 20) {
-                preFac *= sqr(mHat) / 8. / sqr(M_PI) * clebsch_gordan_2(id2Abs) * CKM2(idRes, id2Abs);
+                preFac *= sqr(mHat) / 8. / sqr(M_PI) * clebsch_gordan_2(idRes, id2Abs) * CKM2(idRes, id2Abs);
                 if (is_vector_meson(id2Abs)) preFac *= sqr(mHat) / sqr(mf2);
                 if (debug) print("preFac", preFac);
                 widNow = preFac * three_body_width.get_width(idRes, id1Abs, id2Abs, id3Abs);
