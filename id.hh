@@ -118,7 +118,7 @@ inline bool is_meson(int id) {
 }
 
 inline bool is_vector(int id) {
-    return id == 113 || id == 213 || id == 223 || id == 313 || id == 323 || id == 333 || id == 413 || id == 423 || id == 433 || id == 443 || id == 513 || id == 533;
+    return id == 113 || id == 213 || id == 223 || id == 313 || id == 323 || id == 333 || id == 413 || id == 423 || id == 433 || id == 443 || id == 513 || id == 523 || id == 533 || id == 543 || id == 553;
 }
 
 inline bool is_B_c_star(int id) {
@@ -162,7 +162,7 @@ inline bool is_D(int id) {
 }
 
 inline bool is_K_star(int id) {
-    return id == 313 || id == 323 || id == 311 || id == 321;
+    return id == 313 || id == 323;
 }
 
 inline bool is_K(int id) {
