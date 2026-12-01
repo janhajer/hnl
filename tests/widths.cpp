@@ -46,14 +46,18 @@ Result hnl_width(int parent, int daughter, int lepton, int up, int down, double 
     pythia.init();
     auto& particle = *pythia.particleData.particleDataEntryPtr(parent);
     auto hnl = lepton - hnl::pdg::electron + hnl::pdg::N_e; // the HNL of the lepton flavour
+    double width = 0.;
+    bool found = false;
     for (auto i = 0; i < particle.sizeChannels(); ++i) {
         auto const& channel = particle.channel(i);
         if (channel.multiplicity() != (daughter == 0 ? 2 : 3)) continue;
         if (std::abs(channel.product(0)) != hnl || std::abs(channel.product(1)) != lepton) continue;
         if (daughter != 0 && std::abs(channel.product(2)) != daughter) continue;
-        return {channel.bRatio() * particle.mWidth(), pythia.coupSM.V2CKMid(up, down), tau0, pythia.coupSM.GF(),
-                particle.m0(), daughter == 0 ? 0. : pythia.particleData.m0(daughter), pythia.particleData.m0(lepton)};
+        width += channel.bRatio() * particle.mWidth();
+        found = true;
     }
+    if (found) return {width, pythia.coupSM.V2CKMid(up, down), tau0, pythia.coupSM.GF(),
+                       particle.m0(), daughter == 0 ? 0. : pythia.particleData.m0(daughter), pythia.particleData.m0(lepton)};
     FAIL("channel not found");
     return {};
 }
@@ -197,6 +201,31 @@ TEST_CASE("K and D semileptonic decays reproduce the measured branching ratios",
     CHECK_THAT(branching_ratio(hnl_width(D_0, rho_plus, electron, charm, down)), WithinRel(1.46e-3, 3e-2));
     CHECK_THAT(branching_ratio(hnl_width(D_plus, eta, electron, charm, down)), WithinRel(1.11e-3, 0.2));
     CHECK_THAT(branching_ratio(hnl_width(D_plus, eta_prime, electron, charm, down)), WithinRel(2.0e-4, 0.35));
+}
+
+TEST_CASE("K_L and K_S decay equally into pi- l+ N and pi+ l- N", "[widths]") {
+    struct Kaon { int id; double expected, tol; };
+    for (auto [kaon, expected, tol] : {Kaon{130, 0.4055 / 2., 3e-2}, Kaon{310, 7.04e-4 / 2., 5e-2}}) {
+        INFO("kaon " << kaon);
+        Pythia8::Pythia pythia(hnl::xml_dir(), false);
+        hnl::set_pythia_branching_ratios(pythia);
+        pythia.readString("Print:quiet = on");
+        for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, 1e-4);
+        pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, hnl::neutrino_coupling(1.), kaon));
+        auto tau0 = pythia.particleData.tau0(kaon);
+        pythia.init();
+        auto const& particle = *pythia.particleData.particleDataEntryPtr(kaon);
+        double br_plus = 0., br_minus = 0.;
+        for (int i = 0; i < particle.sizeChannels(); ++i) {
+            auto const& channel = particle.channel(i);
+            if (channel.multiplicity() != 3 || channel.product(0) != hnl::pdg::N_e) continue;
+            if (channel.product(1) == -11 && channel.product(2) == -211) br_plus = channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
+            if (channel.product(1) == 11 && channel.product(2) == 211) br_minus = channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
+        }
+        CHECK(br_plus > 0.);
+        CHECK_THAT(br_plus, WithinRel(br_minus, 1e-12));
+        CHECK_THAT(br_plus, WithinRel(expected, tol));
+    }
 }
 
 TEST_CASE("B semileptonic decays reproduce the measured branching ratios with the |V| of their fits", "[widths]") {
