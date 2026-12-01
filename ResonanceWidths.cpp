@@ -137,9 +137,16 @@ bool MesonResonance::initBSM() {
 
 void MesonResonance::add_two_body() {
     if (!can_two_body()) return;
-    // J/psi and Upsilon -> N nubar through the neutral current, charged mesons -> N l+
-    bool onium = is_vector_quarkonium(idRes);
-    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, onium ? -neutrino_of(lepton) : -lepton);
+    // J/psi and Upsilon -> N nubar and N nu through the neutral current (either neutrino line can be the HNL), charged
+    // mesons -> N l+
+    if (is_vector_quarkonium(idRes)) {
+        for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) {
+            particlePtr->addChannel(1, 0., 0, neutrino, -neutrino_of(lepton));
+            particlePtr->addChannel(1, 0., 0, neutrino, neutrino_of(lepton));
+        }
+        return;
+    }
+    for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) particlePtr->addChannel(1, 0., 0, neutrino, -lepton);
 }
 
 void MesonResonance::add_three_body(int meson) {
@@ -316,11 +323,12 @@ void MesonResonance::calcWidth(bool test) {
         case 2 :
             if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id2Abs)) {
                 if (is_vector_quarkonium(idRes)) {
-                    // V -> N nubar_alpha, 1805.08567 app. D: |U_alpha|^2 Gamma(V -> nu nubar) with Gamma(V -> nu nubar) /
-                    // Gamma(V -> e+ e-) of their eq. (D.1), times (1 - x)^2 (1 + x/2), x = m_N^2 / m_V^2, of a vector decaying
-                    // through a V-A current into a massive and a massless fermion (as W -> l nu)
+                    // V -> N nubar_alpha and V -> N nu_alpha, each |U_alpha|^2 Gamma(V -> nu_alpha nubar_alpha) times
+                    // (1 - x)^2 (1 + x/2), x = m_N^2 / m_V^2, of a vector decaying through V-A into a massive and a massless
+                    // fermion. The neutral current gives Gamma(V -> nu nubar) / Gamma(V -> e+ e-) = 9/256 ... per flavour; eq.
+                    // (D.1) of 1805.08567 has 27/256, the sum over the three flavours.
                     preFac *= sqr(1. - mr1) * (1. + mr1 / 2.);
-                    preFac *= 27. * mHat / 8. / M_PI / sqr(coupSMPtr->alphaEM(sqr(mHat)));
+                    preFac *= 9. * mHat / 8. / M_PI / sqr(coupSMPtr->alphaEM(sqr(mHat)));
                     auto term = 4. / 3. * coupSMPtr->sin2thetaW();
                     preFac *= idRes == pdg::J_psi ? sqr(1. - 2 * term) / 4. : sqr(1. - term);
                     widNow = preFac * electron_branching_ratio(*particlePtr) * particlePtr->mWidth();
