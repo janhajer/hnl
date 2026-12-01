@@ -31,7 +31,7 @@ The executables read Pythia's data from `<pythia prefix>/share/Pythia8/xmldoc`, 
 | flavour | parents |
 |---|---|
 | `b` | B0, B+, Bs, Bc, Lambda_b, Upsilon |
-| `c` | D0, D+, Ds, J/psi |
+| `c` | D0, D+, Ds, Lambda_c, J/psi |
 | `s` | K+, K_L, K_S |
 | `pi` | pi+ |
 
@@ -67,7 +67,7 @@ Validation against counting the HNLs of events in which the parents decay as in 
 * the mixing, a function of the HNL and the light neutrino passed to all resonances: `neutrino_coupling(|U|^2)` lets each of the three HNLs mix only with its own flavour, `mixing(id, |U_e|^2, |U_mu|^2, |U_tau|^2)` lets the HNL `id` mix with all three. Every partial width is proportional to the |U_alpha|^2 of its lepton flavour, so those of an HNL mixing with several neutrinos are the sums over the flavours (`tests/mixing.cpp`),
 * `MesonResonance` for each meson: HNL channels added to its decay table, widths from arXiv:1805.08567 with the inputs below,
 * `MesonDecays`: decay handler that generates the HNL channels with the matrix element instead of phase space.
-* `BaryonResonance`: Lambda_b -> Lambda_c l N with the lattice QCD form factors of arXiv:1503.01421; |M|^2 from Dirac traces, for any lepton and HNL masses. In the SM limit it gives their Gamma / |V_cb|^2 for e, mu and tau (21.5, 21.5, 7.15 ps^-1).
+* `BaryonResonance`: Lambda_b -> Lambda_c l N and Lambda_c -> Lambda l N with the lattice QCD form factors of arXiv:1503.01421 and arXiv:1611.09696; |M|^2 from Dirac traces, for any lepton and HNL masses. In the SM limit it gives their Gamma / |V_cb|^2 for e, mu and tau (21.5, 21.5, 7.15 ps^-1) and Gamma / |V_cs|^2 for e and mu (0.2007, 0.1945 ps^-1).
 * `TauResonance`: tau -> N pi, N K, N rho, N K*, N l nubar (mixing with nu_tau) and tau -> nu_tau l N (mixing with nu_e, nu_mu), l = e, mu, widths of arXiv:1805.08567; `MesonDecays` generates the three-body decays with the V-A matrix element. The tau decays as usual otherwise (Pythia's `TauDecays`). Below m_tau this adds the HNLs from taus of D_s and B decays, the main source for mixing with nu_tau.
 
 ## HNL decays
@@ -113,6 +113,7 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | B_c -> J/psi | HPQCD 20, arXiv:2007.06957, table XVI | HPQCD 25 (arXiv:2503.15090) agrees in the total rate |
 | B_c -> B_s(*), B(*)0, D(*)0 | Ivanov, Korner, Santorelli, hep-ph/0007169 (B_s(*): fits of table VIII; others: pole through their f(0) and f(q^2_max)) | quark model; Gamma(B_c -> B_s (B0) l nu) is 0.89 (1.08) times the lattice result of HPQCD, arXiv:2003.00914 |
 | Lambda_b -> Lambda_c | Detmold, Lehner, Meinel, arXiv:1503.01421 | still the latest lattice result |
+| Lambda_c -> Lambda | Meinel, arXiv:1611.09696 | lattice; 1.07 (1.06) times B(Lambda_c -> Lambda e (mu) nu) = 3.56(13) (3.48(17)) % of PDG 2025 |
 
 For vector daughters A_0 is shifted by a constant so that A_0(0) = A_3(0) holds exactly (by at most 2.5 %, for B_s -> K*), see `FormFactors.hh`. The Melikhov-Stech shapes use their sigma_2 with a plus sign, as in their paper (1805.08567 has a minus sign).
 
@@ -138,7 +139,7 @@ Pythia 8.318 defaults replaced in `set_physics_inputs()`:
 | quantity | value | source |
 |---|---|---|
 | \|V_CKM\| | global fit, e.g. V_ub = 3.732e-3, V_cb = 41.83e-3 | PDG 2025 CKM review eq. (12.27) |
-| c tau of pi+, K+, K_L, K_S, D, D_s, B, B_s, B_c, Lambda_b | e.g. B_c 0.15289 mm | PDG 2025 |
+| c tau of pi+, K+, K_L, K_S, D, D_s, B, B_s, B_c, Lambda_b, Lambda_c | e.g. B_c 0.15289 mm | PDG 2025 |
 | branching ratios into tau of D_s, D+, B+, B0 | D_s -> tau nu 5.39 %, B+ (B0) -> tau nu X 2.52 (2.33) %, of which D tau nu 0.86 (0.80) %, D* tau nu 1.47 (1.37) % | PDG 2025 |
 
 Kept from Pythia: masses, V -> e+ e- branching ratios (within 2 % of PDG 2025), sin^2 theta_W. alpha_s(m_Z) = 0.118 in `ResonanceWidths.cpp`.

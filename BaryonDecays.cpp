@@ -83,21 +83,21 @@ double kallen(double a, double b, double c) {
     return sqr(a) + sqr(b) + sqr(c) - 2. * a * b - 2. * a * c - 2. * b * c;
 }
 
-// --- form factors of arXiv:1503.01421: nominal fit in the physical limit, pole masses and t_+ of its table of pole
-//     masses, parameters from its ancillary file LambdabLambdac_results.dat
+// --- form factors in the physical limit of the nominal fits of arXiv:1503.01421 (Lambda_b -> Lambda_c, ancillary file
+//     LambdabLambdac_results.dat) and arXiv:1611.09696 (Lambda_c -> Lambda, LambdacLambda_results.dat), with their pole
+//     masses and t_+: f(q2) = (a_0 + a_1 z + a_2 z^2) / (1 - q2 / m_pole^2), t_0 = (m_from - m_to)^2
 
-const double m_Bc = 6.276; // GeV, as there
-
-double z_expansion(double q2, double a_0, double a_1, double pole, double m_b, double m_c) {
-    double t_plus = sqr(pole); // t_+ = m_pole^2 for Lambda_b -> Lambda_c
-    double t_0 = sqr(m_b - m_c);
+double z_expansion(double q2, std::array<double, 3> const& a, double pole, double t_plus, double t_0) {
     double z = (std::sqrt(t_plus - q2) - std::sqrt(t_plus - t_0)) / (std::sqrt(t_plus - q2) + std::sqrt(t_plus - t_0));
-    return (a_0 + a_1 * z) / (1. - q2 / sqr(pole));
+    return (a[0] + a[1] * z + a[2] * sqr(z)) / (1. - q2 / sqr(pole));
 }
+
+const double m_Bc = 6.276; // GeV, as in arXiv:1503.01421
 
 // masses at which the lattice form factors are evaluated (their q2 uses the experimental baryon masses)
 const double m_Lambda_b = 5.61960;
 const double m_Lambda_c = 2.28646;
+const double m_Lambda = 1.115683;
 
 // Gauss-Legendre nodes and weights on [0, 1]
 std::pair<std::vector<double>, std::vector<double>> gauss_legendre(int n) {
@@ -140,22 +140,36 @@ void kinematics(double m_b, double m_c, double m_l, double m_N, double q2, doubl
 
 std::array<double, 6> lambda_b_form_factors(double q2) {
     double pole_f = m_Bc + 0.056, pole_f0 = m_Bc + 0.449, pole_g = m_Bc + 0.492, pole_g0 = m_Bc;
+    double t_0 = sqr(m_Lambda_b - m_Lambda_c);
     double a0_gpp = 0.6846557018386; // shared by g_+ and g_perp: g_perp(q2_max) = g_+(q2_max)
-    return {z_expansion(q2, 0.81458549275845, -4.8987680713973, pole_f, m_Lambda_b, m_Lambda_c),
-            z_expansion(q2, 0.74392566003686, -4.6476511382467, pole_f0, m_Lambda_b, m_Lambda_c),
-            z_expansion(q2, 1.077996185173, -6.4170836206134, pole_f, m_Lambda_b, m_Lambda_c),
-            z_expansion(q2, a0_gpp, -4.4311552783827, pole_g, m_Lambda_b, m_Lambda_c),
-            z_expansion(q2, 0.73960499809758, -4.3664554520299, pole_g0, m_Lambda_b, m_Lambda_c),
-            z_expansion(q2, a0_gpp, -4.4633624514401, pole_g, m_Lambda_b, m_Lambda_c)};
+    // t_+ = m_pole^2 for Lambda_b -> Lambda_c
+    auto f = [&](std::array<double, 3> const& a, double pole) { return z_expansion(q2, a, pole, sqr(pole), t_0); };
+    return {f({0.81458549275845, -4.8987680713973, 0.}, pole_f), f({0.74392566003686, -4.6476511382467, 0.}, pole_f0),
+            f({1.077996185173, -6.4170836206134, 0.}, pole_f), f({a0_gpp, -4.4311552783827, 0.}, pole_g),
+            f({0.73960499809758, -4.3664554520299, 0.}, pole_g0), f({a0_gpp, -4.4633624514401, 0.}, pole_g)};
 }
 
-double lambda_b_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+std::array<double, 6> lambda_c_form_factors(double q2) {
+    double pole_f = 2.112, pole_f0 = 2.318, pole_g = 2.460, pole_g0 = 1.968; // D_s mesons
+    double t_plus = sqr(1.870 + 0.494), t_0 = sqr(m_Lambda_c - m_Lambda); // t_+ = (m_D + m_K)^2
+    double a0_gpp = 0.67568362532183; // shared by g_+ and g_perp
+    auto f = [&](std::array<double, 3> const& a, double pole) { return z_expansion(q2, a, pole, t_plus, t_0); };
+    return {f({0.80681305417928, -2.8862401794234, 7.8173654487099}, pole_f), f({0.77313413420789, -2.2356600619022, 5.3821053913979}, pole_f0),
+            f({1.2955733552102, -3.2664775710397, 7.1587415496786}, pole_f), f({a0_gpp, -2.4371671687515, 13.70127301529}, pole_g),
+            f({0.7146069790198, -2.8582829568773, 11.80480784834}, pole_g0), f({a0_gpp, -1.9073035414579, 6.2444334166104}, pole_g)};
+}
+
+namespace {
+
+// sum over spins of |M|^2 / (G_F^2 |V|^2 |U|^2) for B(p) -> B'(p_c) a(k_a) b(k_b), M = G_F / sqrt(2) V U <B'|J^mu|B>
+// [u_a gamma_mu (1 - gamma_5) v_b], averaged over the spin of B; form factors at q2 = (p - p_c)^2
+double baryon_matrix_element(std::array<double, 6> const& form_factors, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
     double m_b = p.mCalc(), m_c = p_c.mCalc(), m_l = k_l.mCalc(), m_N = k_N.mCalc();
     auto q = p - p_c;
     double q2 = q.m2Calc();
-    auto [f_plus, f_0, f_perp, g_plus, g_0, g_perp] = lambda_b_form_factors(q2);
+    auto [f_plus, f_0, f_perp, g_plus, g_0, g_perp] = form_factors;
     double s_plus = sqr(m_b + m_c) - q2, s_minus = sqr(m_b - m_c) - q2;
-    // <Lambda_c|c gamma^mu (1 - gamma_5) b|Lambda_b> = u_c J^mu u_b, with the helicity form factors as defined in arXiv:1503.01421
+    // <B'|q' gamma^mu (1 - gamma_5) q|B> = u_c J^mu u_b, with the helicity form factors as defined in arXiv:1503.01421
     std::array<Matrix, 4> current;
     for (int mu = 0; mu < 4; ++mu) {
         double p_mu = component(p, mu), p_c_mu = component(p_c, mu), q_mu = component(q, mu);
@@ -181,10 +195,12 @@ double lambda_b_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c,
         auto leptonic = trace(lepton * gamma[mu] * neutrino * gamma[nu]) * metric[mu] * metric[nu]; // lower indices
         sum += hadronic * leptonic;
     }
-    return sum.real() / 4.; // 1/2 from G_F / sqrt(2), 1/2 from the Lambda_b spin
+    return sum.real() / 4.; // 1/2 from G_F / sqrt(2), 1/2 from the spin of B
 }
 
-double lambda_b_width(double m_b, double m_c, double m_l, double m_N) {
+// Gamma / (G_F^2 |V|^2 |U|^2) [GeV^5] for the matrix element of B -> B' l N
+template <typename MatrixElement>
+double baryon_width(MatrixElement const& matrix_element, double m_b, double m_c, double m_l, double m_N) {
     double q2_min = sqr(m_l + m_N), q2_max = sqr(m_b - m_c);
     if (q2_min >= q2_max) return 0.;
     static auto const nodes_q = gauss_legendre(64);
@@ -201,12 +217,31 @@ double lambda_b_width(double m_b, double m_c, double m_l, double m_N) {
         for (std::size_t j = 0; j < nodes_c.first.size(); ++j) {
             Pythia8::Vec4 p_c, k_l, k_N;
             kinematics(m_b, m_c, m_l, m_N, q2, 2. * nodes_c.first[j] - 1., p_c, k_l, k_N);
-            inner += 2. * nodes_c.second[j] * lambda_b_matrix_element(Pythia8::Vec4(0., 0., 0., m_b), p_c, k_l, k_N);
+            inner += 2. * nodes_c.second[j] * matrix_element(Pythia8::Vec4(0., 0., 0., m_b), p_c, k_l, k_N);
         }
         result += nodes_q.second[i] * jacobian * std::sqrt(lambda_q * lambda_l) / q2 * inner;
     }
     // dGamma = |M|^2 dm_lN^2 dm_cl^2 / (256 pi^3 m_b^3), dm_cl^2 = sqrt(lambda_q lambda_l) / (2 q2) dcos_theta
     return result / 512. / Pythia8::pow3(M_PI) / Pythia8::pow3(m_b);
+}
+
+}
+
+double lambda_b_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+    return baryon_matrix_element(lambda_b_form_factors((p - p_c).m2Calc()), p, p_c, k_l, k_N);
+}
+
+// c -> s emits a W+: the lepton current is [u_N gamma_mu (1 - gamma_5) v_l], that of b -> c with l and N exchanged
+double lambda_c_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+    return baryon_matrix_element(lambda_c_form_factors((p - p_to).m2Calc()), p, p_to, k_N, k_l);
+}
+
+double lambda_b_width(double m_b, double m_c, double m_l, double m_N) {
+    return baryon_width(lambda_b_matrix_element, m_b, m_c, m_l, m_N);
+}
+
+double lambda_c_width(double m_c, double m_s, double m_l, double m_N) {
+    return baryon_width(lambda_c_matrix_element, m_c, m_s, m_l, m_N);
 }
 
 BaryonResonance::BaryonResonance(Pythia8::Pythia& pythia, std::function<double (int id_heavy, int id_light)> const& neutrino_coupling_, int id_from) :
@@ -240,6 +275,8 @@ bool BaryonResonance::allowCalc() {
     if (channels_added) return true; // init() runs in the constructor of Pythia's resonance list and in pythia.init()
     if (idRes == 5122) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons())
         particlePtr->addChannel(1, 0., 0, neutrino, lepton, 4122);
+    if (idRes == 4122) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : {11, 13})
+        particlePtr->addChannel(1, 0., 0, neutrino, -lepton, 3122);
     channels_added = true;
     return true;
 }
@@ -254,8 +291,9 @@ void BaryonResonance::calcWidth(bool) {
     double coupling = neutrino_coupling(neutrino, lepton + 1);
     widNow = 0.;
     if (coupling <= 0.) return;
-    widNow = sqr(coupSMPtr->GF()) * coupSMPtr->V2CKMgen(2, 3) * coupling
-        * lambda_b_width(particleDataPtr->m0(idRes), particleDataPtr->m0(baryon), particleDataPtr->m0(lepton), particleDataPtr->m0(neutrino));
+    double m_from = particleDataPtr->m0(idRes), m_to = particleDataPtr->m0(baryon), m_l = particleDataPtr->m0(lepton), m_N = particleDataPtr->m0(neutrino);
+    widNow = sqr(coupSMPtr->GF()) * coupling * (idRes == 4122 ? coupSMPtr->V2CKMgen(2, 2) * lambda_c_width(m_from, m_to, m_l, m_N)
+                                                              : coupSMPtr->V2CKMgen(2, 3) * lambda_b_width(m_from, m_to, m_l, m_N));
     sum += widNow;
 }
 

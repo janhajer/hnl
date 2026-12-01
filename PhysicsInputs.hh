@@ -69,7 +69,7 @@ inline void set_physics_inputs(Pythia8::Pythia& pythia) {
     pythia.readString("StandardModel:Vts = 0.04111");
     pythia.readString("StandardModel:Vtb = 0.999118");
     // c tau [mm] of PDG 2025 for the parents of HNLs: the HNL branching ratios are Gamma(X -> N) times these lifetimes.
-    // Pythia differs by -9.7 % (B_c), -3.4 % (B_s), +0.9 % (B0) and +0.7 % (D+); the others agree to 0.3 %.
+    // Pythia differs by -9.7 % (B_c), -3.4 % (B_s), -1.4 % (Lambda_c), +0.9 % (B0) and +0.7 % (D+); the others agree to 0.3 %.
     auto& particle_data = pythia.particleData;
     particle_data.tau0(211, 7804.5);  // pi+, 2.6033e-8 s
     particle_data.tau0(321, 3711.4);  // K+, 1.2380e-8 s
@@ -83,6 +83,7 @@ inline void set_physics_inputs(Pythia8::Pythia& pythia) {
     particle_data.tau0(531, 0.45449); // B_s, 1.516 ps
     particle_data.tau0(541, 0.15289); // B_c+, 0.510 ps
     particle_data.tau0(5122, 0.44010); // Lambda_b, 1.468 ps
+    particle_data.tau0(4122, 0.060752); // Lambda_c+, 202.65 fs
     // Branching ratios into tau of PDG 2025, for HNLs from tau decays. Pythia has D_s -> tau nu 6.40 % and B+, B0 -> tau nu X
     // 3.0 %, of which 0.66 % are the unmeasured D** tau nu. D_s -> tau nu 5.39(9) %, D+ -> tau nu 1.20(27)e-3, B+ -> tau nu
     // 1.09(24)e-4; B -> D tau nu 0.83(8) % and D* tau nu 1.42(7) % (B+/B0 admixture) and b-hadron -> tau nu X 2.41(23) %
