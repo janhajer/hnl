@@ -145,3 +145,7 @@ Pythia 8.318 defaults replaced in `set_physics_inputs()`:
 Kept from Pythia: masses, V -> e+ e- branching ratios (within 2 % of PDG 2025), sin^2 theta_W. alpha_s(m_Z) = 0.118 in `ResonanceWidths.cpp`.
 
 The global-fit \|V_cb\| and \|V_ub\| are above the exclusive values of the B -> D(*) and B -> pi fits (inclusive-exclusive tension), so these channels are 7-14 % above the measured branching ratios; with the \|V\| of their fits they agree (`tests/widths.cpp`). Pythia limits V_cb to [0.0418, 0.0426].
+
+## Licence
+
+GNU General Public License, version 2 or (at your option) any later version (`COPYING`), as Pythia 8.
