@@ -1,0 +1,54 @@
+# Build and ctest on every push to master and every pull request. Pythia 8.318 (unpatched, as the tests are run locally)
+# is built once and cached; the tests run with HNL_FATAL_WARNINGS, set by CMakeLists.txt.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHIA_VERSION: "8318"
+  PYTHIA_SHA256: 85dce1e623f91499b2973e3f939bf760b0f745ad4f4eb1bd0fbce2074e2e8f5c
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libboost-dev libhepmc3-dev catch2
+
+      - name: Pythia from cache
+        id: pythia-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/pythia
+          key: pythia${{ env.PYTHIA_VERSION }}-${{ runner.os }}-ubuntu-24.04-v1
+
+      - name: Build Pythia
+        if: steps.pythia-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o pythia.tgz https://pythia.org/releases/pythia83/pythia${PYTHIA_VERSION}.tgz
+          echo "${PYTHIA_SHA256}  pythia.tgz" | sha256sum -c -
+          tar xzf pythia.tgz
+          cd pythia${PYTHIA_VERSION}
+          ./configure --prefix="$HOME/pythia"
+          make -j"$(nproc)"
+          make install
+
+      - name: Configure
+        run: cmake -B build -DPYTHIA8_DIR="$HOME/pythia"
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j"$(nproc)"
