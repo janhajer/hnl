@@ -195,12 +195,12 @@ double MesonThreeBodyWidth::get_width(int from_id_, int neutrino_id, int to_id_,
     auto id_lepton = std::abs(lepton_id_);
     auto id_neutrino = std::abs(neutrino_id);
 
-    if (!is_meson(id_from)) print("id from", id_from);
-    if (!is_meson(id_to)) print("id to", id_to);
-    if (!is_lepton(id_lepton)) print("id lepton", id_lepton);
-    if (!is_heavy_neutral_lepton(id_neutrino)) print("id neutrino", id_neutrino);
+    if (!is_meson(id_from)) warn("id from", id_from);
+    if (!is_meson(id_to)) warn("id to", id_to);
+    if (!is_lepton(id_lepton)) warn("id lepton", id_lepton);
+    if (!is_heavy_neutral_lepton(id_neutrino)) warn("id neutrino", id_neutrino);
 
-    if (id_to > id_from && id_from != pdg::K_L && id_to != pdg::pi_plus) print("decaying", id_from, "to", id_to);
+    if (id_to > id_from && id_from != pdg::K_L && id_to != pdg::pi_plus) warn("decaying", id_from, "to", id_to);
 
     mHat = particle_data->m0(id_from);
     m_to = particle_data->m0(id_to);
@@ -216,7 +216,7 @@ double MesonThreeBodyWidth::get_width(int from_id_, int neutrino_id, int to_id_,
     double width;
     double tolerance = std::max(1e-3 * y_N, 1e-9); // the floor keeps it finite for m_N -> 0
     if (integrate(width, sqr(y_l + y_N), sqr(1. - y_h), tolerance)) return width;
-    print("MesonThreeBodyWidth: integration failed for", id_from, "->", id_to, id_lepton, id_neutrino);
+    warn("MesonThreeBodyWidth: integration failed for", id_from, "->", id_to, id_lepton, id_neutrino);
     return 0.;
 }
 
@@ -326,10 +326,10 @@ double NeutrinoThreeBodyWidth::get_mass(int id) const {
 double NeutrinoThreeBodyWidth::get_width(int id_from, int id_lepton, int id_up, int id_down) {
     if (debug) print("get_width", id_from, "to", id_up, "with", id_down, "and", id_lepton);
 
-    if (!is_heavy_neutral_lepton(id_from)) print("id neutrino", id_from);
-    if (!is_lepton(id_lepton)) print("id lepton", id_lepton);
-    if (!is_quark(id_down) && !is_lepton(id_down)) print("id down", id_down);
-    if (!is_quark(id_up) && !is_lepton(id_up)) print("id up", id_up);
+    if (!is_heavy_neutral_lepton(id_from)) warn("id neutrino", id_from);
+    if (!is_lepton(id_lepton)) warn("id lepton", id_lepton);
+    if (!is_quark(id_down) && !is_lepton(id_down)) warn("id down", id_down);
+    if (!is_quark(id_up) && !is_lepton(id_up)) warn("id up", id_up);
 
     auto m_from = get_mass(id_from);
 

@@ -89,7 +89,7 @@ inline std::string pythia_hnl_name(int hnl) {
         case pdg::N_e : return "nu_Re";
         case pdg::N_mu : return "nu_Rmu";
         case pdg::N_tau : return "nu_Rtau";
-        default : print("not an hnl");
+        default : warn("not an hnl");
     }
     return "";
 }

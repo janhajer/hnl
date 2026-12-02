@@ -178,7 +178,7 @@ bool MesonDecays::three_body(int id_from, int id_to, double m_from, double m_to,
     for (int tries = 0; tries < 100000; ++tries) {
         double now = random_weight();
         if (now > max) {
-            print("MesonDecays: weight", now, "above maximum", max, "for", id_from, id_to);
+            warn("MesonDecays: weight", now, "above maximum", max, "for", id_from, id_to);
             max = 1.2 * now;
         }
         if (now < max * rndm->flat()) continue;
@@ -234,7 +234,7 @@ bool MesonDecays::tau_decay(std::vector<int> const& products, double m_tau, std:
     for (int tries = 0; tries < 100000; ++tries) {
         double now = random_weight();
         if (now > max) {
-            print("MesonDecays: weight", now, "above maximum", max, "for tau ->", products);
+            warn("MesonDecays: weight", now, "above maximum", max, "for tau ->", products);
             max = 1.2 * now;
         }
         if (now < max * rndm->flat()) continue;

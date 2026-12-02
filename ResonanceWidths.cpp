@@ -45,7 +45,7 @@ std::pair<int, int> quarks(int meson) {
         case phi : return {strange, strange};
         case B_star_0 : return {down, bottom};
         case B_s_star : return {bottom, strange};
-        default : print("meson ", meson, " not known", "quarks");
+        default : warn("meson ", meson, " not known", "quarks");
     }
     return {top, top};
 }
@@ -60,7 +60,7 @@ std::pair<int, int> current_of(int meson) {
         case D_s : case D_s_star : return {charm, strange};
         case B_plus : return {up, bottom};
         case B_c : return {charm, bottom};
-        default : print("no charged current for meson", meson);
+        default : warn("no charged current for meson", meson);
     }
     return {0, 0};
 }
@@ -124,12 +124,12 @@ bool MesonResonance::init(Pythia8::Info* infoPtrIn) {
 
 bool MesonResonance::initBSM() {
     if (debug) print("initBSM");
-    if (idRes == pdg::K_0) print("do not use", pdg::K_0);
+    if (idRes == pdg::K_0) warn("do not use", pdg::K_0);
     particlePtr->setTau0(tau0_sm); // the previous init() has changed them
     particlePtr->setMWidth(width_sm);
     if (particlePtr->mWidth() == 0. || particlePtr->tau0() > 0.) particlePtr->setMWidth(tau_to_Gamma(particlePtr->tau0()));
     else if (particlePtr->mWidth() > 0. || particlePtr->tau0() == 0.) particlePtr->setTau0(Gamma_to_tau(particlePtr->mWidth()));
-    else print("that was unexpectet");
+    else warn("that was unexpectet");
     if (debug) print("Particle", idRes, particlePtr->name(), "mass", particlePtr->m0(), "tau", particlePtr->tau0(), particlePtr->mWidth());
     particlePtr->setIsResonance(false);
     particlePtr->setMayDecay(true);
@@ -211,7 +211,7 @@ double decay_constant(int id) {
         case K_star_plus : return 0.1795; // BR(tau -> K* nu) / BR(tau -> pi nu) = 1.20 / 10.82 %
         case a_1_plus : return 0.2839; // BR(tau -> 3 pi nu, ex. K0) / BR(tau -> pi nu) = (9.02 + 9.26) / 10.82 %, m_a1 = 1.23 GeV
         case a_1_0 : return 0.2839;
-        default : print("decay_constant for meson", id, "not known");
+        default : warn("decay_constant for meson", id, "not known");
     }
     return 0.;
 }
@@ -228,7 +228,7 @@ double NeutrinoResonance::correction_factor(int id) {
         case phi : return (1 - coupSMPtr->sin2thetaW() * 4 / 3) / M_SQRT2;
         case J_psi : return (1 - coupSMPtr->sin2thetaW() * 8 / 3) / M_SQRT2;
         case a_1_0 : return 1; // isovector axial current without electromagnetic part (appendix C of 1805.08567)
-        default : print("correction_factor for meson", id, "not known");
+        default : warn("correction_factor for meson", id, "not known");
     }
     return 0.;
 }
@@ -248,7 +248,7 @@ auto get_up_type(std::array<int, 4> const& quarks) {
     std::map<int, int> map;
     for (auto quark : quarks) if (is_up_type(quark)) ++map[quark];
     for (auto pair : map) if (pair.second == 1 || pair.second == 3) return pair.first;
-    print("up type", "do not end up here", quarks);
+    warn("up type", "do not end up here", quarks);
     return int(pdg::top);
 }
 
@@ -256,7 +256,7 @@ auto get_down_type(std::array<int, 4> const& quarks) {
     std::map<int, int> map;
     for (auto quark : quarks) if (is_down_type(quark)) ++map[quark];
     for (auto pair : map) if (pair.second == 1 || pair.second == 3) return pair.first;
-    print("no result for", quarks);
+    warn("no result for", quarks);
     return int(pdg::top);
 }
 
@@ -282,7 +282,7 @@ namespace {
 
 double lambda(double a, double b, double c) {
     auto res = sqr(a) + sqr(b) + sqr(c) - 2. * a * b - 2. * a * c - 2. * b * c;
-    if (res < 0) print("lambda is neg");
+    if (res < 0) warn("lambda is neg");
     return res;
 }
 
@@ -294,7 +294,7 @@ double electron_branching_ratio(Pythia8::ParticleDataEntry& particle) {
     for_each(particle, [&result](Pythia8::DecayChannel const& channel) {
         if (channel.multiplicity() == 2 && channel.product(0) == pdg::electron && channel.product(1) == -pdg::electron) result = channel.bRatio();
     });
-    if (result == 0.) print("no e+ e- channel for", particle.id());
+    if (result == 0.) warn("no e+ e- channel for", particle.id());
     return result;
 }
 
@@ -343,7 +343,7 @@ void MesonResonance::calcWidth(bool test) {
                     preFac *= CKM2(idRes);
                     widNow = preFac * sqr(decay_constant(idRes));
                 }
-            } else print("Two-body for", id1Abs, "and", id2Abs, "not implemented");
+            } else warn("Two-body for", id1Abs, "and", id2Abs, "not implemented");
             break;
         case 3 :
             if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id3Abs) && id2Abs > 20) {
@@ -351,9 +351,9 @@ void MesonResonance::calcWidth(bool test) {
                 if (is_vector_meson(id2Abs)) preFac *= sqr(mHat) / sqr(mf2);
                 if (debug) print("preFac", preFac);
                 widNow = preFac * three_body_width.get_width(idRes, id1Abs, id2Abs, id3Abs);
-            } else print("Three-body for", id1Abs, ",", id2Abs, ", and", id3Abs, "not implemented");
+            } else warn("Three-body for", id1Abs, ",", id2Abs, ", and", id3Abs, "not implemented");
             break;
-        default : print("multiplicity", mult, "not implemented");
+        default : warn("multiplicity", mult, "not implemented");
     }
     sum += widNow;
 //     particlePtr->setHasChanged(sum > 0.);

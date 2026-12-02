@@ -483,7 +483,7 @@ std::array<double, 2> pseudoscalar_form_factors(int id_from, int id_to, double q
     if (is_B_s(id_from) && is_D_s(id_to)) return bcl(B_s_D_s());
     if (is_B_c(id_from) && id_to == eta_c) return B_c_eta_c(q2, m_from, m_to);
     if (is_B_c(id_from) && (id_to == B_s || id_to == B_0 || id_to == D_0)) return B_c_heavy(id_to, q2, m_from, m_to);
-    print("no form factors for", id_from, "->", id_to);
+    warn("no form factors for", id_from, "->", id_to);
     return {0., 0.};
 }
 
@@ -502,7 +502,7 @@ std::array<double, 4> fit_vector_form_factors(int id_from, int id_to, double q2)
     if (is_B_s(id_from) && is_K_star(id_to)) return B_s_K_star()(q2);
     if (is_B_c(id_from) && id_to == J_psi) return B_c_J_psi()(q2);
     if (is_B_c(id_from) && (id_to == B_s_star || id_to == B_star_0 || id_to == D_star_0)) return B_c_heavy_star(id_to, q2);
-    print("no form factors for", id_from, "->", id_to);
+    warn("no form factors for", id_from, "->", id_to);
     return {0., 0., 0., 0.};
 }
 
