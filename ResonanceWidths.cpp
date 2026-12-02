@@ -2,6 +2,7 @@
 
 #include "PhysicsInputs.hh"
 #include "ResonanceWidths.hh"
+#include "ExcitedCharm.hh"
 #include "id.hh"
 #include "io.hh"
 #include "string.hh"
@@ -45,6 +46,9 @@ std::pair<int, int> quarks(int meson) {
         case phi : return {strange, strange};
         case B_star_0 : return {down, bottom};
         case B_s_star : return {bottom, strange};
+        case D_0_star_plus : case D_1_prime_plus : case D_1_plus : case D_2_star_plus : return {charm, down};
+        case D_0_star_0 : case D_1_prime_0 : case D_1_0 : case D_2_star_0 : return {charm, up};
+        case D_s0_star : case D_s1_prime : case D_s1 : case D_s2_star : return {charm, strange};
         default : warn("meson ", meson, " not known", "quarks");
     }
     return {top, top};
@@ -80,6 +84,10 @@ bool MesonResonance::can_three_body(int meson) {
     if (meson == B_0 || meson == B_star_0 || meson == B_s || meson == B_s_star) return idRes == B_c; // B_c -> B(*)0, B_s(*)0 (c -> d, s)
     if (idRes == B_c) return meson == D_0 || meson == D_star_0; // B_c -> D(*)0 (bbar -> ubar)
     if (idRes == meson) return false;
+    if (is_excited_charm(meson)) { // B -> D**, B_s -> D_s** (b -> c)
+        auto qs = quarks(meson);
+        return (idRes == B_0 && qs.second == down) || (idRes == B_plus && qs.second == up) || (idRes == B_s && qs.second == strange);
+    }
     if (is_vector_quarkonium(idRes) || idRes == pi_plus) return false; // pi+ -> pi0 l N: 4.6 MeV of phase space
     if (idRes == K_L || idRes == K_S) return meson == pi_plus; // only K -> pi
     if (idRes == D_plus && (meson == rho_plus || meson == D_0)) return false; // D+ -> D0: 4.8 MeV, no form factors
@@ -165,7 +173,8 @@ void MesonResonance::add_three_body(int meson) {
 
 std::vector<int> MesonResonance::mesons() {
     using namespace pdg;
-    return {pi_0, pi_plus, K_0, K_plus, D_plus, D_0, D_s, rho_0, rho_plus, K_star_0, K_star_plus, D_star_plus, D_star_0, D_s_star, eta, eta_c, J_psi, eta_prime, omega, phi, B_0, B_star_0, B_s, B_s_star};
+    return {pi_0, pi_plus, K_0, K_plus, D_plus, D_0, D_s, rho_0, rho_plus, K_star_0, K_star_plus, D_star_plus, D_star_0, D_s_star, eta, eta_c, J_psi, eta_prime, omega, phi, B_0, B_star_0, B_s, B_s_star,
+            D_0_star_plus, D_0_star_0, D_1_prime_plus, D_1_prime_0, D_1_plus, D_1_0, D_2_star_plus, D_2_star_0, D_s0_star, D_s1_prime, D_s1, D_s2_star};
 }
 
 bool MesonResonance::allowCalc() {
@@ -346,7 +355,10 @@ void MesonResonance::calcWidth(bool test) {
             } else warn("Two-body for", id1Abs, "and", id2Abs, "not implemented");
             break;
         case 3 :
-            if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id3Abs) && id2Abs > 20) {
+            if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id3Abs) && is_excited_charm(id2Abs)) {
+                // Gamma = G_F^2 |V|^2 |U|^2 / (128 pi^3 m^3) times the integral of |M|^2 / (4 G_F^2 |V|^2 |U|^2)
+                widNow = preFac / 16. / sqr(M_PI) / Pythia8::pow6(mHat) * CKM2(idRes, id2Abs) * excited_charm_width_integral(id2Abs, mHat, mf2, mf3, mf1);
+            } else if (is_heavy_neutral_lepton(id1Abs) && is_lepton(id3Abs) && id2Abs > 20) {
                 preFac *= sqr(mHat) / 8. / sqr(M_PI) * clebsch_gordan_2(idRes, id2Abs) * CKM2(idRes, id2Abs);
                 if (is_vector_meson(id2Abs)) preFac *= sqr(mHat) / sqr(mf2);
                 if (debug) print("preFac", preFac);

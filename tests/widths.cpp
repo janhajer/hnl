@@ -9,6 +9,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "BaryonDecays.hh"
+#include "ExcitedCharm.hh"
 #include "FormFactors.hh"
 #include "MesonDecays.hh"
 #include "ResonanceWidths.hh"
@@ -343,7 +344,8 @@ TEST_CASE("V - A in P -> V l N: the lepton is harder than a light HNL in b decay
         bool lepton_harder;
     };
     for (auto c : {Case{D_plus, -K_star_0, false}, Case{D_0, -K_star_plus, false}, Case{D_s, phi, false}, Case{D_s, K_star_0, false}, Case{D_plus, rho_0, false},
-                   Case{D_plus, omega, false}, Case{D_0, -rho_plus, false}, Case{B_plus, -D_star_0, true}, Case{B_0, -D_star_plus, true}}) {
+                   Case{D_plus, omega, false}, Case{D_0, -rho_plus, false}, Case{B_plus, -D_star_0, true}, Case{B_0, -D_star_plus, true},
+                   Case{B_plus, -D_1_0, true}, Case{B_plus, -D_1_prime_0, true}}) { // not D_2*: with tau_2 of 1606.09300, k_V k_A1 < 0
         hnl::MesonDecays decays(pythia, {c.from});
         double m = pythia.particleData.m0(c.from), m_V = pythia.particleData.m0(std::abs(c.to)), E_l = 0., E_N = 0.;
         Pythia8::Vec4 p_to, k_l, k_N;
@@ -374,5 +376,50 @@ TEST_CASE("no HNL channels into mesons that the parent cannot decay into", "[wid
             if (!hnl::has_neutrino(channel)) continue;
             for (int j = 0; j < channel.multiplicity(); ++j) CHECK(std::abs(channel.product(j)) != to);
         }
+    }
+}
+
+TEST_CASE("B -> D** l nu reproduces the measured branching ratios with |V_cb| = 0.0387", "[widths]") {
+    using namespace hnl::pdg;
+    // 1606.09300 table V (B+, l = e, mu); its fit gives these with |V_cb| = 0.0387, the global |V_cb| gives 1.17 times them
+    auto tau_B = 1.638e-12, V2 = sqr(0.0387);
+    CHECK_THAT(reduced_width(hnl_width(B_plus, D_2_star_0, electron, charm, bottom)) * V2 * tau_B, WithinRel(0.30e-2, 0.15));
+    CHECK_THAT(reduced_width(hnl_width(B_plus, D_1_0, electron, charm, bottom)) * V2 * tau_B, WithinRel(0.67e-2, 0.08));
+    CHECK_THAT(reduced_width(hnl_width(B_plus, D_1_prime_0, electron, charm, bottom)) * V2 * tau_B, WithinRel(0.20e-2, 0.25));
+    CHECK_THAT(reduced_width(hnl_width(B_plus, D_0_star_0, electron, charm, bottom)) * V2 * tau_B, WithinRel(0.44e-2, 0.18));
+}
+
+TEST_CASE("B -> D** tau nu / mu nu reproduces R(D**) of Bernlochner, Ligeti", "[widths]") {
+    using namespace hnl::pdg;
+    auto ratio = [](int meson) { return hnl_width(B_plus, meson, tau, charm, bottom).width / hnl_width(B_plus, meson, muon, charm, bottom).width; };
+    // 1606.09300 eq. (16), approximation C
+    CHECK_THAT(ratio(D_2_star_0), WithinAbs(0.07, 0.01));
+    CHECK_THAT(ratio(D_1_0), WithinAbs(0.10, 0.01));
+    CHECK_THAT(ratio(D_1_prime_0), WithinAbs(0.06, 0.02));
+    CHECK_THAT(ratio(D_0_star_0), WithinAbs(0.08, 0.03));
+}
+
+TEST_CASE("B -> D_1 l nu: the matrix element reproduces dGamma / dw dcos(theta) of Bernlochner, Ligeti", "[decays]") {
+    using namespace hnl::pdg;
+    // eq. (8) of 1606.09300 for a massless neutrino, theta between the lepton and the D_1 in the l nu frame; with the
+    // replacements of its eq. (9) also D_1*. Numerically: |M|^2 / (4 G_F^2 |V|^2) times the phase space of MesonDecays
+    double m = 5.27934, m_to = 2.4213;
+    for (int meson : {D_1_0, D_1_prime_0}) for (double m_l : {0.105658, 1.77686}) for (double w : {1.05, 1.15}) for (double c : {-0.7, 0., 0.7}) { // w_max(tau) = 1.196
+        double r = m_to / m, rho = sqr(m_l / m), q2 = sqr(m) + sqr(m_to) - 2. * m * m_to * w;
+        auto f = hnl::excited_charm_form_factors(meson, w);
+        double A = f[0], V1 = f[1], V2 = f[2], V3 = f[3], d = 1. + sqr(r) - 2. * r * w, sw = std::sqrt(sqr(w) - 1.);
+        double X = V1 * (w - r) + (V3 + r * V2) * (sqr(w) - 1.);
+        double closed = 3. * cube(r) * sw * sqr(1. + sqr(r) - rho - 2. * r * w) * ((1. - sqr(c)) * (sqr(X) / sqr(d) + rho * (sqr(V1) + (2. * sqr(A) + sqr(V2) + sqr(V3) + 2. * V1 * V2 + 2. * w * V2 * V3) * (sqr(w) - 1.)) / (2. * sqr(d)))
+            + (1. + sqr(c)) * ((sqr(V1) + sqr(A) * (sqr(w) - 1.)) / d + rho * (sqr(V1) + (sqr(w) - 1.) * sqr(V3)) * (2. * sqr(w) - 1. + sqr(r) - 2. * r * w) / (2. * cube(d))
+                + rho * (sqr(w) - 1.) * (2. * V1 * V2 * (1. - sqr(r)) + 4. * V1 * V3 * (w - r) + sqr(V2) * (1. - 2. * r * w - sqr(r) + 2. * sqr(r * w)) + 2. * V2 * V3 * (w - 2. * r + sqr(r) * w)) / (2. * cube(d)))
+            - 2. * c * sw * (2. * A * V1 / d - rho * X * (V1 + V2 * (1. - r * w) + V3 * (w - r)) / cube(d))) * std::pow(m, 5) / (192. * cube(M_PI));
+        double l_q = kallen(sqr(m), q2, sqr(m_to)), l_l = kallen(q2, sqr(m_l), 0.), p_l = std::sqrt(l_l / q2) / 2., p_q = std::sqrt(l_q) / 2. / m;
+        Pythia8::Vec4 k_l(-p_l * std::sqrt(1. - sqr(c)), 0., -p_l * c, std::sqrt(sqr(p_l) + sqr(m_l))), k_N(-k_l.px(), 0., -k_l.pz(), p_l);
+        k_l.bst(0., 0., p_q / std::sqrt(sqr(p_q) + q2));
+        k_N.bst(0., 0., p_q / std::sqrt(sqr(p_q) + q2));
+        Pythia8::Vec4 p_to(0., 0., -p_q, std::sqrt(sqr(p_q) + sqr(m_to)));
+        double numeric = hnl::excited_charm_matrix_element(meson, Pythia8::Vec4(0., 0., 0., m), p_to, k_l, k_N) * std::sqrt(l_q * l_l) / q2 / (128. * cube(M_PI) * cube(m)) * 2. * m * m_to;
+        INFO(meson << " m_l " << m_l << " w " << w << " cos " << c);
+        CHECK_THAT(numeric, WithinRel(closed, 1e-6));
     }
 }
