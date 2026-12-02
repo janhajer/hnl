@@ -48,14 +48,13 @@ Weights and cross section are proportional to |U|^2 while the branching ratios a
 
 | parent | weight | from |
 |---|---|---|
-| B+, B0 | 0.57 | sigma(b) of LHCb (arXiv:1612.05140, 7 and 13 TeV) and CMS (arXiv:1609.00873) is Pythia / 1.47; LHCb b-hadron fractions |
-| B_s | 0.61 | f_s / (f_u + f_d) = 0.122 (LHCb, arXiv:1902.06794), Pythia 0.114 |
-| B_c | 1.5 | f_c / (f_u + f_d) = 3.78e-3 (LHCb, arXiv:1910.13404, 24 % uncertainty from B(B_c -> J/psi mu nu)), Pythia 1.45e-3 |
-| Lambda_b | 0.57 / 0.044 [0.0793 + exp(-1.022 - 0.107 pT/GeV)] (5.7 at pT = 0, 1.6 at 20 GeV) | f_Lb / (f_u + f_d)(pT) of LHCb (arXiv:1902.06794), Pythia flat 0.044 |
-| D0, D+, D_s | 1.03, 0.89, 0.97 | ALICE (arXiv:2308.04877) and LHCb (arXiv:1510.01707) at 13 TeV |
-| Lambda_c | 7.3 | ALICE at \|y\| < 0.5: Lambda_c / D0 = 0.45, Pythia 0.064. At 2 < y < 4.5 LHCb measured 0.14(5) at 7 TeV (arXiv:1302.2864), 0.11 with B(Lambda_c -> p K pi) of PDG 2025, which would be a weight of 1.8 |
+| B+, B0 | 1 / (Pythia / data) of B+- in (pT, \|y\|): 0.53-0.71 at 2 < y < 4.5 and pT < 6 GeV, 0.45-0.65 above; 0.71-0.96 at \|y\| < 2.1 and pT > 10 GeV | LHCb arXiv:1710.04921 (2 < y < 4.5, pT < 40 GeV) and CMS arXiv:1609.00873 (\|y\| < 2.1, pT > 10 GeV), 13 TeV; no measurement below 10 GeV at \|y\| < 2 (the values of 2 < y < 2.5) |
+| B_s, B_c, other b baryons | that of B+ times 0.61 / 0.57, 1.5 / 0.57, 1.19 | f_s / (f_u + f_d) = 0.122 (LHCb, arXiv:1902.06794), Pythia 0.114; f_c / (f_u + f_d) = 3.78e-3 (LHCb, arXiv:1910.13404, 24 % uncertainty), Pythia 1.45e-3; Pythia's f_u is 1.19 times LHCb's |
+| Lambda_b | that of B+ times [0.0793 + exp(-1.022 - 0.107 pT/GeV)] / 0.044 | f_Lb / (f_u + f_d)(pT) of LHCb (arXiv:1902.06794), Pythia flat 0.044 |
+| D0, D+, D_s | 1 / (Pythia / data) in (pT, \|y\|): 0.5-1.6, about 1 at pT < 3 GeV | LHCb arXiv:1510.01707 (2 < y < 4.5), ALICE arXiv:2308.04877 (\|y\| < 0.5), 13 TeV |
+| Lambda_c | 7.3 at \|y\| < 0.5 to 1.8 at 2 < y < 4.5, linear in \|y\| | ALICE: Lambda_c / D0 = 0.45, Pythia 0.064; LHCb 0.14(5) at 7 TeV (arXiv:1302.2864), 0.11 with B(Lambda_c -> p K pi) of PDG 2025 |
 
-Pythia / data varies by +-25 % between pseudorapidity bins (LHCb b hadrons: 2.07 at 2 < eta < 2.5, 1.25 at 4 < eta < 4.5), which these averages do not follow. `b-mesons` writes the weight in the last column of its CSV, `write-hepmc` as an event attribute.
+Bilinear between the bin centres, constant beyond the measured range (beyond y = 4.5 an extrapolation). The b measurements differ by up to 20-40 % among themselves (CMS at 7 TeV, arXiv:1101.0131; the inclusive b hadrons of LHCb, arXiv:1612.05140), which these weights do not cover. `b-mesons` writes the weight in the last column of its CSV, `write-hepmc` as an event attribute.
 
 Validation against counting the HNLs of events in which the parents decay as in the SM (with their HNL channels): b (m_N = 1 GeV, |U|^2 = 10), c (1 GeV, 1), s (0.3 GeV, 0.1) and pi (0.02 GeV, 0.1) agree to -2.0, +3.6, -3.3 and -1.3 %, within the statistical uncertainties of 2-4 %.
 
