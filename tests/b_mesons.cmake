@@ -2,6 +2,7 @@
 # Runs a few events (with HNL_FATAL_WARNINGS, so any hnl::warn() fails) and checks what the Readme promises for the mode:
 # the parents that get HNL channels, those of the HNLs written out, and a well-formed csv.
 
+cmake_minimum_required(VERSION 3.15)
 file(REMOVE_RECURSE "${DIR}")
 file(MAKE_DIRECTORY "${DIR}")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env HNL_FATAL_WARNINGS=1 "${EXE}" 1 1e-4 200 ${MODE} 1
