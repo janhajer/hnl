@@ -1,0 +1,14 @@
+! HNLs from b hadrons with the plugin libHNL (main-plugin.cpp): every B0 and B+ decays into an HNL of 1 GeV mixing with nu_mu
+Init:plugins = {libHNL.so::HNL}
+HNL:mass = 1.
+HNL:Umu2 = 1e-6
+HNL:parents = {511, 521}
+511:onMode = off
+511:onIfAny = 9900016
+521:onMode = off
+521:onIfAny = 9900016
+Beams:eCM = 14000.
+HardQCD:hardbbbar = on
+PhaseSpace:pTHatMin = 5.
+Main:numberOfEvents = 1000
+Next:numberCount = 0

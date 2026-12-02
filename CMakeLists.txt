@@ -34,10 +34,22 @@ message(STATUS "Pythia: ${PYTHIA8_LIBRARY}, data: ${PYTHIA8_XMLDOC}")
 find_package(Boost REQUIRED CONFIG)
 
 # lib
-add_library(hnl STATIC ResonanceWidths.cpp ThreeBodyWidth.cpp FormFactors.cpp MesonDecays.cpp BaryonDecays.cpp TauResonance.cpp DataWeights.cpp branching_ratios.cpp)
+set(HNL_SOURCES ResonanceWidths.cpp ThreeBodyWidth.cpp FormFactors.cpp MesonDecays.cpp BaryonDecays.cpp TauResonance.cpp DataWeights.cpp branching_ratios.cpp)
+add_library(hnl STATIC ${HNL_SOURCES})
 target_include_directories(hnl PUBLIC "${PYTHIA8_INCLUDE_DIR}")
 target_compile_definitions(hnl PUBLIC PYTHIA8_XMLDOC="${PYTHIA8_XMLDOC}")
 target_link_libraries(hnl PUBLIC "${PYTHIA8_LIBRARY}" Boost::headers ${CMAKE_DL_LIBS})
+
+# Pythia plugin libHNL (Init:plugins = {libHNL.so::HNL}, see Plugin.cpp), for programs linking Pythia as a shared library
+add_library(HNL SHARED Plugin.cpp ${HNL_SOURCES})
+target_include_directories(HNL PRIVATE "${PYTHIA8_INCLUDE_DIR}")
+target_compile_definitions(HNL PRIVATE PYTHIA8_XMLDOC="${PYTHIA8_XMLDOC}")
+target_link_libraries(HNL PRIVATE "${PYTHIA8_LIBRARY}" Boost::headers ${CMAKE_DL_LIBS})
+
+# example of the plugin with Pythia alone
+add_executable(plugin main-plugin.cpp)
+target_include_directories(plugin PRIVATE "${PYTHIA8_INCLUDE_DIR}")
+target_link_libraries(plugin "${PYTHIA8_LIBRARY}" ${CMAKE_DL_LIBS})
 
 # executables
 foreach(name b-mesons resonance write-BRs write-lifetime)
@@ -66,8 +78,10 @@ if(BUILD_TESTING)
         FetchContent_MakeAvailable(Catch2)
         list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     endif()
-    add_executable(tests tests/form_factors.cpp tests/widths.cpp tests/tau.cpp tests/mixing.cpp tests/data_weights.cpp)
+    add_executable(tests tests/form_factors.cpp tests/widths.cpp tests/tau.cpp tests/mixing.cpp tests/data_weights.cpp tests/plugin.cpp)
     target_include_directories(tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(tests PRIVATE HNL_PLUGIN="$<TARGET_FILE:HNL>")
+    add_dependencies(tests HNL)
     target_link_libraries(tests hnl Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(tests)

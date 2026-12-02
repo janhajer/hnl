@@ -24,6 +24,20 @@ make -j
 
 The executables read Pythia's data from `<pythia prefix>/share/Pythia8/xmldoc`, fixed at build time; the environment variable `PYTHIA8DATA` overrides it.
 
+## Pythia plugin
+
+`libHNL` (built with the rest, `Plugin.cpp`) adds the HNL to any Pythia 8.3 program that links Pythia as a shared library, without changing Pythia: put
+
+```
+Init:plugins = {libHNL.so::HNL}
+HNL:mass = 1.
+HNL:Umu2 = 1e-6
+```
+
+in the command file (the plugin line first; `libHNL.so` with its path or in `LD_LIBRARY_PATH`). Settings: `HNL:mass` [GeV], `HNL:Ue2`, `HNL:Umu2`, `HNL:Utau2` (defaults 0, 1e-6, 0), `HNL:parents` (hadrons and 15 for tau leptons that get HNL channels; default `{511, 521, 531, 541, 5122}`), `HNL:majorana` (default on). The HNL is `nu_Rtau` (9900016); the parents decay into it with the matrix element, and it decays as in `resonance`. The branching ratios are those of the SM with the HNL channels added; to let every parent of a kind decay into HNLs, add e.g. `511:onMode = off` and `511:onIfAny = 9900016` and weight the events with BR(511 -> N X).
+
+`plugin hnl.cmnd` (`main-plugin.cpp`, Pythia alone) runs the example command file `hnl.cmnd`: every B0 and B+ of hard b bbar events decays into a 1 GeV HNL.
+
 ## HNLs in HepMC3
 
 `write-hepmc <m_N> <|U_mu|^2> <flavour> [events] [seed]` (`write-hepmc.hh`) writes `<m_N>-<flavour>.hepmc` (HepMC3 ascii) with `events` (default 1000) events in which an HNL (`nu_Rmu`, mixing with nu_mu only, stable) from a parent of the given flavour has 1.4 < |eta| < 3.5:
