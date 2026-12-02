@@ -14,9 +14,9 @@ endif()
 if(MODE EQUAL 3)
     set(allowed 15) # only the taus have HNL channels, all hadrons decay as in the SM
 elseif(MODE EQUAL 0)
-    set(allowed 511 521 531 541 5122 15)
+    set(allowed 511 521 531 541 5122 5132 5232 15)
 else()
-    set(allowed 511 521 531 541 5122) # b hadrons only
+    set(allowed 511 521 531 541 5122 5132 5232) # b hadrons only
 endif()
 
 # parents with HNL channels, as printed: "BR( 511 -> N X) = ..."

@@ -46,7 +46,7 @@ constexpr int hnl_id = pdg::N_mu;
 // the parents of one flavour: b, c, s or pi; none of them comes from the decay of another (except B_c -> B_s, rare)
 inline std::vector<int> parents(std::string const& flavour) {
     using namespace pdg;
-    if (flavour == "b") return {B_0, B_plus, B_s, B_c, Lambda_b, Upsilon};
+    if (flavour == "b") return {B_0, B_plus, B_s, B_c, Lambda_b, Xi_b_minus, Xi_b_0, Upsilon};
     if (flavour == "c") return {D_plus, D_0, D_s, Lambda_c, J_psi};
     if (flavour == "s") return {K_plus, K_L, K_S};
     if (flavour == "pi") return {pi_plus};
@@ -149,7 +149,7 @@ inline bool write_hepmc(double mass, double coupling, std::string const& flavour
         pythia.readString("Random:seed = " + std::to_string(seed));
     }
     for (auto meson : mesons) {
-        if (meson == pdg::Lambda_b || meson == pdg::Lambda_c) pythia.addResonancePtr(std::make_shared<BaryonResonance>(pythia, neutrino_coupling(coupling), meson));
+        if (meson == pdg::Lambda_b || meson == pdg::Xi_b_minus || meson == pdg::Xi_b_0 || meson == pdg::Lambda_c) pythia.addResonancePtr(std::make_shared<BaryonResonance>(pythia, neutrino_coupling(coupling), meson));
         else pythia.addResonancePtr(std::make_shared<MesonResonance>(pythia, neutrino_coupling(coupling), meson));
     }
     auto decays = std::make_shared<MesonDecays>(pythia, mesons);

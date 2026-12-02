@@ -149,6 +149,18 @@ std::array<double, 6> lambda_b_form_factors(double q2) {
             f({0.73960499809758, -4.3664554520299, 0.}, pole_g0), f({a0_gpp, -4.4633624514401, 0.}, pole_g)};
 }
 
+// Lambda_b -> p of arXiv:1503.01421 (Lambdabproton_results.dat, its table VI): poles m_B + 46, 377, 427, 0 MeV,
+// t_+ = (m_B + m_pi)^2
+std::array<double, 6> lambda_b_proton_form_factors(double q2) {
+    double m_B = 5.27934, pole_f = m_B + 0.046, pole_f0 = m_B + 0.377, pole_g = m_B + 0.427, pole_g0 = m_B;
+    double t_plus = sqr(m_B + 0.13957), t_0 = sqr(m_Lambda_b - 0.938272);
+    double a0_gpp = 0.39116348629312; // shared by g_+ and g_perp
+    auto f = [&](std::array<double, 3> const& a, double pole) { return z_expansion(q2, a, pole, t_plus, t_0); };
+    return {f({0.43817539648058, -0.6452395849282, 0.}, pole_f), f({0.41890986127995, -0.78618620944052, 0.}, pole_f0),
+            f({0.5388845150459, -0.80694564151602, 0.}, pole_f), f({a0_gpp, -0.81669994580228, 0.}, pole_g),
+            f({0.45264827168862, -0.78172072950235, 0.}, pole_g0), f({a0_gpp, -0.90610051390063, 0.}, pole_g)};
+}
+
 std::array<double, 6> lambda_c_form_factors(double q2) {
     double pole_f = 2.112, pole_f0 = 2.318, pole_g = 2.460, pole_g0 = 1.968; // D_s mesons
     double t_plus = sqr(1.870 + 0.494), t_0 = sqr(m_Lambda_c - m_Lambda); // t_+ = (m_D + m_K)^2
@@ -231,6 +243,10 @@ double lambda_b_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c,
     return baryon_matrix_element(lambda_b_form_factors((p - p_c).m2Calc()), p, p_c, k_l, k_N);
 }
 
+double lambda_b_proton_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+    return baryon_matrix_element(lambda_b_proton_form_factors((p - p_to).m2Calc()), p, p_to, k_l, k_N);
+}
+
 // c -> s emits a W+: the lepton current is [u_N gamma_mu (1 - gamma_5) v_l], that of b -> c with l and N exchanged
 double lambda_c_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
     return baryon_matrix_element(lambda_c_form_factors((p - p_to).m2Calc()), p, p_to, k_N, k_l);
@@ -238,6 +254,10 @@ double lambda_c_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to
 
 double lambda_b_width(double m_b, double m_c, double m_l, double m_N) {
     return baryon_width(lambda_b_matrix_element, m_b, m_c, m_l, m_N);
+}
+
+double lambda_b_proton_width(double m_b, double m_u, double m_l, double m_N) {
+    return baryon_width(lambda_b_proton_matrix_element, m_b, m_u, m_l, m_N);
 }
 
 double lambda_c_width(double m_c, double m_s, double m_l, double m_N) {
@@ -274,8 +294,12 @@ bool BaryonResonance::initBSM() {
 bool BaryonResonance::allowCalc() {
     if (channels_added) return true; // init() runs in the constructor of Pythia's resonance list and in pythia.init()
     using namespace pdg;
-    if (idRes == Lambda_b) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons())
-        particlePtr->addChannel(1, 0., 0, neutrino, lepton, Lambda_c);
+    // b baryons: Lambda_b -> Lambda_c, p (b -> c, u), Xi_b -> Xi_c with the Lambda_b -> Lambda_c form factors (flavour SU(3))
+    int charmed = idRes == Lambda_b ? Lambda_c : idRes == Xi_b_minus ? Xi_c_0 : idRes == Xi_b_0 ? Xi_c_plus : 0;
+    if (charmed) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charge_leptons()) {
+        particlePtr->addChannel(1, 0., 0, neutrino, lepton, charmed);
+        if (idRes == Lambda_b) particlePtr->addChannel(1, 0., 0, neutrino, lepton, proton);
+    }
     if (idRes == Lambda_c) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : {electron, muon})
         particlePtr->addChannel(1, 0., 0, neutrino, -lepton, Lambda);
     channels_added = true;
@@ -293,8 +317,10 @@ void BaryonResonance::calcWidth(bool) {
     widNow = 0.;
     if (coupling <= 0.) return;
     double m_from = particleDataPtr->m0(idRes), m_to = particleDataPtr->m0(baryon), m_l = particleDataPtr->m0(lepton), m_N = particleDataPtr->m0(neutrino);
-    widNow = sqr(coupSMPtr->GF()) * coupling * (idRes == pdg::Lambda_c ? coupSMPtr->V2CKMid(pdg::charm, pdg::strange) * lambda_c_width(m_from, m_to, m_l, m_N)
-                                                                   : coupSMPtr->V2CKMid(pdg::charm, pdg::bottom) * lambda_b_width(m_from, m_to, m_l, m_N));
+    using namespace pdg;
+    widNow = sqr(coupSMPtr->GF()) * coupling * (idRes == Lambda_c ? coupSMPtr->V2CKMid(charm, strange) * lambda_c_width(m_from, m_to, m_l, m_N)
+                                              : baryon == proton ? coupSMPtr->V2CKMid(up, bottom) * lambda_b_proton_width(m_from, m_to, m_l, m_N)
+                                              : coupSMPtr->V2CKMid(charm, bottom) * lambda_b_width(m_from, m_to, m_l, m_N));
     sum += widNow;
 }
 
