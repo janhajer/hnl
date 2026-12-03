@@ -108,6 +108,7 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | B -> rho, B+ -> omega | BSZ, arXiv:1503.05534, table 14 | LCSR; with the global-fit \|V_ub\| 1.31 (rho) and 1.46 (omega) times the measured branching ratios |
 | B+ -> eta, eta' | B -> pi above times the u ubar content, mixing angle 39.3 deg of Feldmann, Kroll, Stech, hep-ph/9802409 | 1.08 and 0.75 times B(B+ -> eta (eta') l nu) = 3.5(4) (2.4(7)) e-5 (PDG 2025) |
 | B_s -> K* | BSZ, table 15 | LCSR and lattice |
+| B -> D\*\*, B_s -> D_s\*\* (D_0\*, D_1(2430), D_1(2420), D_2\*) | Leibovich, Ligeti, Stewart, Wise, hep-ph/9705467, to O(Lambda/m_c,b), with the fit of Bernlochner, Ligeti, arXiv:1606.09300 (approximation C) | B+ -> D\*\* l nu are 1.17 times the averages of its table V (1.61 % together) with the global \|V_cb\|, equal to them with 0.0387; B_s with its Lambda-bar_s (less certain for D_s0\*(2317), D_s1(2460)) |
 | B_c -> eta_c | Ivanov, Korner, Santorelli, hep-ph/0007169 | quark model; no lattice result |
 | B_c -> J/psi | HPQCD 20, arXiv:2007.06957, table XVI | HPQCD 25 (arXiv:2503.15090) agrees in the total rate |
 | B_c -> B_s(*), B(*)0, D(*)0 | Ivanov, Korner, Santorelli, hep-ph/0007169 (B_s(*): fits of table VIII; others: pole through their f(0) and f(q^2_max)) | quark model; Gamma(B_c -> B_s (B0) l nu) is 0.89 (1.08) times the lattice result of HPQCD, arXiv:2003.00914 |

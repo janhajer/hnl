@@ -34,7 +34,7 @@ message(STATUS "Pythia: ${PYTHIA8_LIBRARY}, data: ${PYTHIA8_XMLDOC}")
 find_package(Boost REQUIRED CONFIG)
 
 # lib
-add_library(hnl STATIC ResonanceWidths.cpp ThreeBodyWidth.cpp FormFactors.cpp MesonDecays.cpp BaryonDecays.cpp TauResonance.cpp DataWeights.cpp branching_ratios.cpp)
+add_library(hnl STATIC ResonanceWidths.cpp ThreeBodyWidth.cpp FormFactors.cpp MesonDecays.cpp BaryonDecays.cpp ExcitedCharm.cpp TauResonance.cpp DataWeights.cpp branching_ratios.cpp)
 target_include_directories(hnl PUBLIC "${PYTHIA8_INCLUDE_DIR}")
 target_compile_definitions(hnl PUBLIC PYTHIA8_XMLDOC="${PYTHIA8_XMLDOC}")
 target_link_libraries(hnl PUBLIC "${PYTHIA8_LIBRARY}" Boost::headers ${CMAKE_DL_LIBS})

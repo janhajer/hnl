@@ -26,6 +26,10 @@ enum : int {
     a_1_0 = 20113, a_1_plus = 20213,
     // charm mesons
     D_plus = 411, D_0 = 421, D_s = 431, D_star_plus = 413, D_star_0 = 423, D_s_star = 433, eta_c = 441, J_psi = 443,
+    // P-wave charm mesons: D_0*(2300), D_1(2430) (light j = 1/2), D_1(2420), D_2*(2460) (j = 3/2); D_s0*(2317), D_s1(2460),
+    // D_s1(2536), D_s2*(2573)
+    D_0_star_plus = 10411, D_0_star_0 = 10421, D_1_prime_plus = 20413, D_1_prime_0 = 20423, D_1_plus = 10413, D_1_0 = 10423,
+    D_2_star_plus = 415, D_2_star_0 = 425, D_s0_star = 10431, D_s1_prime = 20433, D_s1 = 10433, D_s2_star = 435,
     // bottom mesons
     B_0 = 511, B_plus = 521, B_s = 531, B_c = 541, B_star_0 = 513, B_star_plus = 523, B_s_star = 533, B_c_star = 543,
     Upsilon = 553,
