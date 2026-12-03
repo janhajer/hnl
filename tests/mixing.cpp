@@ -14,10 +14,9 @@
 
 #include "Pythia8/Pythia.h"
 
-#include "BaryonDecays.hh"
 #include "ResonanceWidths.hh"
-#include "TauResonance.hh"
 #include "id.hh"
+#include "parents.hh"
 #include "pythia.hh"
 
 using Catch::Matchers::WithinRel;
@@ -34,9 +33,7 @@ Widths widths(int source, std::function<double (int, int)> const& coupling, doub
     if (source == id_N) pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, coupling, m_N, id_N));
     else {
         for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, m_N);
-        if (source == hnl::pdg::tau) pythia.addResonancePtr(std::make_shared<hnl::TauResonance>(pythia, coupling));
-        else if (source == hnl::pdg::Lambda_b) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, coupling, source));
-        else pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, coupling, source));
+        hnl::add_hnl_channels(pythia, coupling, source);
     }
     pythia.init();
     Widths result;

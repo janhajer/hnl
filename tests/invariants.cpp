@@ -17,10 +17,9 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "Pythia8/Pythia.h"
-#include "BaryonDecays.hh"
 #include "ResonanceWidths.hh"
-#include "TauResonance.hh"
 #include "id.hh"
+#include "parents.hh"
 #include "pythia.hh"
 
 using Catch::Matchers::WithinAbs;
@@ -28,10 +27,9 @@ using Catch::Matchers::WithinRel;
 
 namespace {
 
-// the parents of write-hepmc (parents() in write-hepmc.hh) and b-mesons, and the tau
+// the parents of write-hepmc and b-mesons, and the tau
 std::vector<int> parents() {
-    using namespace hnl::pdg;
-    return {B_0, B_plus, B_s, B_c, Lambda_b, Upsilon, D_plus, D_0, D_s, Lambda_c, J_psi, K_plus, K_L, K_S, pi_plus, tau};
+    return hnl::all_parents();
 }
 
 // the HNL of the tests: nu_Rtau mixing with all three neutrinos, as the HNL of b-mesons and write-hepmc with x_e:x_mu:x_tau,
@@ -45,10 +43,7 @@ std::unique_ptr<Pythia8::Pythia> pythia_for(int parent, double m_N) {
     pythia->readString("Print:quiet = on");
     for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(*pythia, hnl, m_N);
     std::function<double (int, int)> coupling = hnl::mixing(hnl_id, 1., 1., 1.);
-    using namespace hnl::pdg;
-    if (parent == tau) pythia->addResonancePtr(std::make_shared<hnl::TauResonance>(*pythia, coupling));
-    else if (parent == Lambda_b || parent == Lambda_c) pythia->addResonancePtr(std::make_shared<hnl::BaryonResonance>(*pythia, coupling, parent));
-    else pythia->addResonancePtr(std::make_shared<hnl::MesonResonance>(*pythia, coupling, parent));
+    hnl::add_hnl_channels(*pythia, coupling, parent);
     REQUIRE(pythia->init());
     return pythia;
 }
