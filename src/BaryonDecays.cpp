@@ -7,7 +7,7 @@
 
 #include "BaryonDecays.hh"
 #include "id.hh"
-#include "math.hh"
+#include "util/math.hh"
 #include "pythia.hh"
 
 namespace hnl {

@@ -7,7 +7,7 @@
 
 #include "FormFactors.hh"
 #include "id.hh"
-#include "math.hh"
+#include "util/math.hh"
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;

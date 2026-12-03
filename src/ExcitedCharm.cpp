@@ -5,7 +5,7 @@
 
 #include "ExcitedCharm.hh"
 #include "id.hh"
-#include "math.hh"
+#include "util/math.hh"
 
 namespace hnl {
 

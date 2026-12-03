@@ -3,8 +3,8 @@
 
 #include "FormFactors.hh"
 #include "id.hh"
-#include "io.hh"
-#include "math.hh"
+#include "util/io.hh"
+#include "util/math.hh"
 
 namespace hnl {
 

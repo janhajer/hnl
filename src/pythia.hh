@@ -3,8 +3,8 @@
 #include "Pythia8/Pythia.h"
 
 #include "id.hh"
-#include "range.hh"
-#include "math.hh"
+#include "util/range.hh"
+#include "util/math.hh"
 
 #ifndef PYTHIA8_XMLDOC
 #define PYTHIA8_XMLDOC "../share/Pythia8/xmldoc"

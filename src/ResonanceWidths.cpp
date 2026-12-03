@@ -4,8 +4,8 @@
 #include "ResonanceWidths.hh"
 #include "ExcitedCharm.hh"
 #include "id.hh"
-#include "io.hh"
-#include "string.hh"
+#include "util/io.hh"
+#include "util/string.hh"
 
 namespace hnl {
 

@@ -27,7 +27,7 @@
 #include "ResonanceWidths.hh"
 #include "hepmc.hh"
 #include "id.hh"
-#include "string.hh"
+#include "util/string.hh"
 #include "pythia.hh"
 
 namespace hnl {
