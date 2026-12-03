@@ -1,4 +1,4 @@
-// HNLs from B meson, Lambda_b and tau decays in pp collisions at 14 TeV with Pythia 8.3.
+// HNLs from B meson, b baryon and tau decays in pp collisions at 14 TeV with Pythia 8.3.
 // b-mesons <m_N [GeV]> <|U|^2> <events> <mode> [seed] [flavour: e, mu (default), tau: the neutrino the HNL mixes with; or
 // ratios |U_e|^2:|U_mu|^2:|U_tau|^2, e.g. 0:1:1, for an HNL mixing with several, |U|^2 being the sum]
 // Writes b-mesons-<m_N>.csv, one line per HNL from a B meson or tau: weight [pb], parent, HNL four-momentum [GeV], production and decay vertex [mm],
@@ -9,7 +9,7 @@
 // mode 2: one B per event decays into HNLs, picked according to the branching ratios; all other hadrons decay as in the SM.
 //         The weight is the sum of the branching ratios of the B mesons in the event.
 // mode 3: all hadrons decay as in the SM, every tau decays into HNLs (m_N < m_tau); the weight is BR(tau -> N X).
-// Modes 0 and 3 include tau -> N X (tau from D_s, B, ... decays), modes 1 and 2 only B mesons and Lambda_b.
+// Modes 0 and 3 include tau -> N X (tau from D_s, B, ... decays), modes 1 and 2 only B mesons and b baryons.
 #include <algorithm>
 #include <fstream>
 #include <functional>
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     }
     using namespace hnl::pdg;
     // mode 3: only the taus have HNL channels, all hadrons decay as in the SM
-    auto mesons = mode == 3 ? std::vector<int>{tau} : std::vector<int>{B_0, B_plus, B_s, B_c, Lambda_b}; // Lambda_b -> Lambda_c l N
+    auto mesons = mode == 3 ? std::vector<int>{tau} : std::vector<int>{B_0, B_plus, B_s, B_c, Lambda_b, Xi_b_minus, Xi_b_0}; // b baryons -> c, u baryon l N
     if (mode == 0) mesons.push_back(tau); // tau -> N X
     std::function<double (int, int)> neutrino_coupling = hnl::neutrino_coupling(coupling);
     if (mixed) {
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
     pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, neutrino_coupling, mass, id_N));
     for (auto meson : mesons) {
         if (meson == tau) pythia.addResonancePtr(std::make_shared<hnl::TauResonance>(pythia, neutrino_coupling));
-        else if (meson == Lambda_b) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, neutrino_coupling, meson));
+        else if (meson == Lambda_b || meson == Xi_b_minus || meson == Xi_b_0) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, neutrino_coupling, meson));
         else pythia.addResonancePtr(std::make_shared<hnl::MesonResonance>(pythia, neutrino_coupling, meson));
     }
     auto decays = std::make_shared<hnl::MesonDecays>(pythia, mesons);

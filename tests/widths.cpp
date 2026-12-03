@@ -268,6 +268,38 @@ TEST_CASE("Lambda_b -> Lambda_c l nu reproduces Detmold, Lehner, Meinel", "[widt
     CHECK_THAT(width(1.77686), WithinRel(7.15, 1e-2));
 }
 
+TEST_CASE("Lambda_b -> p l nu reproduces Detmold, Lehner, Meinel", "[widths]") {
+    // Gamma / |V_ub|^2 = 25.7 (e, mu) and 17.7 (tau) ps^-1, arXiv:1503.01421 eq. (95)
+    auto width = [](double m_l) {
+        return sqr(1.1663788e-5) * hnl::lambda_b_proton_width(5.6196, 0.938272, m_l, 0.) / hbar * 1e-12;
+    };
+    CHECK_THAT(width(0.000511), WithinRel(25.7, 2e-2));
+    CHECK_THAT(width(0.105658), WithinRel(25.7, 2e-2));
+    CHECK_THAT(width(1.77686), WithinRel(17.7, 2e-2));
+}
+
+TEST_CASE("Xi_b decay into Xi_c l N like Lambda_b into Lambda_c l N", "[widths]") {
+    using namespace hnl::pdg;
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_pythia_branching_ratios(pythia);
+    for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, 1.);
+    for (int id : {Xi_b_minus, Xi_b_0}) pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, hnl::neutrino_coupling(1e-4), id));
+    pythia.init();
+    for (auto [from, to] : {std::pair{Xi_b_minus, Xi_c_0}, std::pair{Xi_b_0, Xi_c_plus}}) {
+        auto const& entry = *pythia.particleData.particleDataEntryPtr(from);
+        double width = 0.;
+        for (int i = 0; i < entry.sizeChannels(); ++i) {
+            auto const& c = entry.channel(i);
+            if (c.multiplicity() == 3 && c.product(0) == N_mu && c.product(1) == muon && c.product(2) == to) width += c.bRatio() * entry.mWidth();
+        }
+        double expected = 1e-4 * sqr(pythia.coupSM.GF()) * pythia.coupSM.V2CKMid(charm, bottom)
+            * hnl::lambda_b_width(entry.m0(), pythia.particleData.m0(to), pythia.particleData.m0(muon), 1.);
+        INFO(from << " -> " << to);
+        CHECK_THAT(width, WithinRel(expected, 1e-6));
+        CHECK(width > 0.);
+    }
+}
+
 TEST_CASE("Lambda_c -> Lambda l nu reproduces Meinel and the measured branching ratios", "[widths]") {
     using namespace hnl::pdg;
     // Gamma / |V_cs|^2 = 0.2007 (e) and 0.1945 (mu) ps^-1, arXiv:1611.09696

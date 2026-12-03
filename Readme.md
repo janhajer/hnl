@@ -30,7 +30,7 @@ The executables read Pythia's data from `<pythia prefix>/share/Pythia8/xmldoc`, 
 
 | flavour | parents |
 |---|---|
-| `b` | B0, B+, Bs, Bc, Lambda_b, Upsilon |
+| `b` | B0, B+, Bs, Bc, Lambda_b, Xi_b, Upsilon |
 | `c` | D0, D+, Ds, Lambda_c, J/psi |
 | `s` | K+, K_L, K_S |
 | `pi` | pi+ |
@@ -113,6 +113,8 @@ Semileptonic form factors (`FormFactors.cpp`); FLAG 2024 is arXiv:2411.04268, PD
 | B_c -> J/psi | HPQCD 20, arXiv:2007.06957, table XVI | HPQCD 25 (arXiv:2503.15090) agrees in the total rate |
 | B_c -> B_s(*), B(*)0, D(*)0 | Ivanov, Korner, Santorelli, hep-ph/0007169 (B_s(*): fits of table VIII; others: pole through their f(0) and f(q^2_max)) | quark model; Gamma(B_c -> B_s (B0) l nu) is 0.89 (1.08) times the lattice result of HPQCD, arXiv:2003.00914 |
 | Lambda_b -> Lambda_c | Detmold, Lehner, Meinel, arXiv:1503.01421 | still the latest lattice result |
+| Lambda_b -> p | Detmold, Lehner, Meinel, arXiv:1503.01421 | lattice; Gamma / \|V_ub\|^2 = 25.7 (e, mu), 17.7 (tau) ps^-1 as there |
+| Xi_b -> Xi_c | Lambda_b -> Lambda_c above (flavour SU(3)) | no lattice result |
 | Lambda_c -> Lambda | Meinel, arXiv:1611.09696 | lattice; 1.07 (1.06) times B(Lambda_c -> Lambda e (mu) nu) = 3.56(13) (3.48(17)) % of PDG 2025 |
 
 For vector daughters A_0 is shifted by a constant so that A_0(0) = A_3(0) holds exactly (by at most 2.5 %, for B_s -> K*), see `FormFactors.hh`. The Melikhov-Stech shapes use their sigma_2 with a plus sign, as in their paper (1805.08567 has a minus sign).
