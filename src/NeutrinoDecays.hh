@@ -46,9 +46,10 @@ Pythia8::Vec4 gradient(std::function<double(Pythia8::Vec4 const&)> const& f);
 Pythia8::Vec4 polarisation(Pythia8::Vec4 const& J, Pythia8::Vec4 const& k_N, int L);
 
 // Form factor F(s), F(0) = 1, of the vector current of V -> P_1 P_2 (rho -> pi pi, K* -> K pi),
-// <P_1 P_2|J^mu|0> ~ F(s) h^mu with h = (p_1 - p_2)_T: p-wave Breit-Wigners with running widths, the V with the mass and
-// width of the particle data and its excitations as in Pythia's tau decays (Kuhn-Santamaria: rho(1450), rho(1700);
-// K*(1410)). In the narrow-width limit the current is g_V times the polarisation vector of the V.
+// <P_1 P_2|J^mu|0> ~ F(s) h^mu with h = (p_1 - p_2)_T: p-wave Breit-Wigners with running widths, the rho with the mass and
+// width of the particle data, the K* with those of Belle's fit (arXiv:0706.2231) whose K*(1410) weight Pythia uses, and the
+// excitations as in Pythia's tau decays (Kuhn-Santamaria: rho(1450), rho(1700); K*(1410)). In the narrow-width limit the
+// current is g_V times the polarisation vector of the V.
 std::complex<double> vector_form_factor(Pythia8::ParticleData& particle_data, int id, double s, double m_1, double m_2);
 
 // |F(s)|^2 p*^3 / sqrt(s) of V -> P_1 P_2: the spectral function of the pair up to a constant (a narrow V has
