@@ -649,20 +649,24 @@ TEST_CASE("a tau from semileptonic b-hadron decays has the polarisation of the f
     // tau in place of the charged lepton; the b hadron has no HNL channels here, the form factors come from the library. <h_tau> in the parent frame from explicit spinors with the form factors of the
     // code on the same kinematics (code/compare/tau_spin/tau_expect.py of the validation): -0.4170 for anti-B0 -> D+ tau-
     // nubar, -0.7858 for D*+, -0.7469 for Lambda_b -> Lambda_c tau- nubar; the CP conjugates the opposite. (On the SM
-    // distribution, in the tau nubar frame: +0.325 for D, -0.506 for D*.)
+    // distribution, in the tau nubar frame: +0.325 for D, -0.506 for D*.) Lambda_b -> Lambda_c(2595), Lambda_c(2625) tau-
+    // nubar: -0.7944, -0.7082 with Rarita-Schwinger spinors and the HQET form factors (code/compare/tau_pol_all/tau_lcstar.py),
+    // 3000 events each (the free quark gives -0.661).
     struct Case {
         int parent;
         std::multiset<int> production;
         double h;
+        int events = 10000;
     };
     std::vector<Case> cases{{B_0, {nu_tau, -tau, -D_plus}, 0.4170}, {-B_0, {nu_tau, -tau, -D_plus}, -0.4170}, {B_0, {nu_tau, -tau, -D_star_plus}, 0.7858},
-        {-B_0, {nu_tau, -tau, -D_star_plus}, -0.7858}, {Lambda_b, {-nu_tau, tau, Lambda_c}, -0.7469}};
-    for (auto const& [parent, production, h_expected] : cases) {
+        {-B_0, {nu_tau, -tau, -D_star_plus}, -0.7858}, {Lambda_b, {-nu_tau, tau, Lambda_c}, -0.7469}, {Lambda_b, {-nu_tau, tau, Lambda_c_2595}, -0.7944, 3000},
+        {-Lambda_b, {-nu_tau, tau, Lambda_c_2625}, 0.7082, 3000}};
+    for (auto const& [parent, production, h_expected, events] : cases) {
         INFO("parent " << parent << " -> " << *production.rbegin());
         Chain chain(parent, production, 1., true, {}, false, 17, {hnl_id, -pi_plus});
         auto& event = chain.pythia.event;
         Mean h;
-        for (int iev = 0; iev < 10000; ++iev) {
+        for (int iev = 0; iev < events; ++iev) {
             int line = chain.next();
             REQUIRE(line > 0);
             int tau_line = event[line].mother1();

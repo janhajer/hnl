@@ -36,6 +36,8 @@ enum : int {
     // baryons
     proton = 2212, Lambda = 3122,
     Lambda_c = 4122, Xi_c_0 = 4132, Xi_c_plus = 4232, Omega_c = 4332,
+    // the P-wave Lambda_c, J^P = 1/2- and 3/2- (Pythia's Lambda_c(2593) and Lambda_c(2625))
+    Lambda_c_2595 = 14122, Lambda_c_2625 = 4124,
     Lambda_b = 5122, Xi_b_minus = 5132, Xi_b_0 = 5232, Omega_b = 5332,
 };
 }
@@ -168,6 +170,10 @@ inline bool is_pi(int id) {
 
 inline bool is_eta(int id) {
     return id == pdg::eta || id == pdg::eta_prime;
+}
+
+inline bool is_excited_lambda_c(int id) {
+    return id == pdg::Lambda_c_2595 || id == pdg::Lambda_c_2625;
 }
 
 }

@@ -168,10 +168,21 @@ std::array<double, 6> lambda_c_form_factors(double q2) {
 
 namespace {
 
+// Tr[(k_l + m_l) gamma_mu (1 - gamma_5)(k_N - m_N)(1 + gamma_5) gamma_nu] with lower indices: the spin sum of
+// [ubar_l gamma_mu (1 - gamma_5) v_N] [ubar_l gamma_nu (1 - gamma_5) v_N]^*
+std::array<std::array<Complex, 4>, 4> lepton_trace(Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+    double m_l = k_l.mCalc(), m_N = k_N.mCalc();
+    auto lepton = slash(k_l) + Complex(m_l) * one;
+    auto neutrino = (one - gamma5) * (slash(k_N) - Complex(m_N) * one) * (one + gamma5);
+    std::array<std::array<Complex, 4>, 4> result;
+    for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) result[mu][nu] = trace(lepton * gamma[mu] * neutrino * gamma[nu]) * metric[mu] * metric[nu];
+    return result;
+}
+
 // sum over spins of |M|^2 / (G_F^2 |V|^2 |U|^2) for B(p) -> B'(p_c) a(k_a) b(k_b), M = G_F / sqrt(2) V U <B'|J^mu|B>
 // [u_a gamma_mu (1 - gamma_5) v_b], averaged over the spin of B; form factors at q2 = (p - p_c)^2
 double baryon_matrix_element(std::array<double, 6> const& form_factors, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
-    double m_b = p.mCalc(), m_c = p_c.mCalc(), m_l = k_l.mCalc(), m_N = k_N.mCalc();
+    double m_b = p.mCalc(), m_c = p_c.mCalc();
     auto q = p - p_c;
     double q2 = q.m2Calc();
     auto [f_plus, f_0, f_perp, g_plus, g_0, g_perp] = form_factors;
@@ -189,19 +200,14 @@ double baryon_matrix_element(std::array<double, 6> const& form_factors, Pythia8:
     }
     auto baryon_c = slash(p_c) + Complex(m_c) * one;
     auto baryon_b = slash(p) + Complex(m_b) * one;
-    auto lepton = slash(k_l) + Complex(m_l) * one;
-    auto neutrino = (one - gamma5) * (slash(k_N) - Complex(m_N) * one) * (one + gamma5);
     std::array<Matrix, 4> left, right;
     for (int mu = 0; mu < 4; ++mu) {
         left[mu] = baryon_c * current[mu] * baryon_b;
         right[mu] = bar(current[mu]);
     }
+    auto leptonic = lepton_trace(k_l, k_N);
     Complex sum = 0.;
-    for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) {
-        auto hadronic = trace(left[mu] * right[nu]);
-        auto leptonic = trace(lepton * gamma[mu] * neutrino * gamma[nu]) * metric[mu] * metric[nu]; // lower indices
-        sum += hadronic * leptonic;
-    }
+    for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) sum += trace(left[mu] * right[nu]) * leptonic[mu][nu];
     return sum.real() / 4.; // 1/2 from G_F / sqrt(2), 1/2 from the spin of B
 }
 
@@ -232,6 +238,157 @@ double baryon_width(MatrixElement const& matrix_element, double m_b, double m_c,
     return result / 512. / Pythia8::pow3(M_PI) / Pythia8::pow3(m_b);
 }
 
+}
+
+// --- Lambda_b -> Lambda_c(2595) (1/2-) and Lambda_c(2625) (3/2-): HQET to O(alpha_s, Lambda/m_c,b), eqs. (16), (17) of
+//     Papucci, Robinson, arXiv:2105.09330, with the inputs of its table I and the Isgur-Wise parameters refitted to the
+//     quark-model points of its fig. 1 (BaryonDecays.hh)
+
+namespace {
+
+// dilogarithm Li_2(x) for real x <= 1: the power series for |x| <= 1/2, otherwise reduced to it
+double dilogarithm(double x) {
+    if (x == 1.) return sqr(M_PI) / 6.;
+    if (x < -1.) return - sqr(M_PI) / 6. - sqr(std::log(-x)) / 2. - dilogarithm(1. / x);
+    if (x > .5) return sqr(M_PI) / 6. - std::log(x) * std::log(1. - x) - dilogarithm(1. - x);
+    if (x < -.5) return - dilogarithm(x / (x - 1.)) - sqr(std::log(1. - x)) / 2.;
+    double sum = 0., power = 1.;
+    for (int k = 1; k < 80; ++k) {
+        power *= x;
+        sum += power / sqr(k);
+    }
+    return sum;
+}
+
+double const alpha_s_hat = .26 / M_PI; // alpha_s(sqrt(m_b m_c)) / pi
+double const m_b_pole = 4.71 * (1. + 2. * sqr(.26) / 9.); // m_b^1S = 4.71 GeV in the 1S scheme
+double const m_c_pole = m_b_pole - 3.40; // m_b - m_c = 3.40 GeV
+double const eps_b = 1. / (2. * m_b_pole), eps_c = 1. / (2. * m_c_pole);
+double const Lambda_bar = .81, Lambda_bar_prime = 1.10; // GeV, of the Lambda_Q and of the Lambda_Q* doublet
+// sigma(1), sigma', sigma_1-hat [GeV], phi_c-hat [GeV], phi_b-hat: fit to the twelve quark-model points of fig. 1 of
+// 2105.09330 (dGamma/dw for l and tau, 20 % errors as there); the printed eq. (20) values (1.0, -1.8, 0.9, 0.2) give 10-16 %
+// more rate than the paper's own figure and f(Lambda_c*)
+double const sigma_1 = .921, sigma_slope = -1.710, sigma_1_hat = .662, phi_c_hat = .351, phi_b_hat = 0.;
+
+}
+
+std::array<double, 8> heavy_quark_alpha_s_corrections(double w, double z) {
+    w = std::max(w, 1. + 1e-9); // the expressions are finite but 0/0 at zero recoil
+    double root = std::sqrt(sqr(w) - 1.), w_plus = w + root, w_minus = w - root, r = std::log(w_plus) / root;
+    double w_z = (z + 1. / z) / 2., d = w - w_z, L = std::log(z);
+    double omega = w / (2. * root) * (2. * dilogarithm(1. - w_minus * z) - 2. * dilogarithm(1. - w_plus * z) + dilogarithm(1. - sqr(w_plus)) - dilogarithm(1. - sqr(w_minus))) - w * r * L + 1.;
+    double z2 = sqr(z), z3 = cube(z), w2 = sqr(w);
+    double C_S = (2. * z * d * omega - (w - 1.) * sqr(z + 1.) * r + (z2 - 1.) * L) / (3. * z * d);
+    double C_P = (2. * z * d * omega - (w + 1.) * sqr(z - 1.) * r + (z2 - 1.) * L) / (3. * z * d);
+    double C_V1 = (2. * (w + 1.) * ((3. * w - 1.) * z - z2 - 1.) * r + 12. * z * (w_z - w) - (z2 - 1.) * L + 4. * z * d * omega) / (6. * z * d);
+    double C_V2 = - (((4. * w2 + 2. * w) * z2 - (2. * w2 + 5. * w - 1.) * z - (w + 1.) * z3 + 2.) * r
+                     + z * (2. * (z - 1.) * (w_z - w) + (z2 - (4. * w - 2.) * z + 3. - 2. * w) * L)) / (6. * z2 * sqr(d));
+    double C_V3 = (((2. * w2 + 5. * w - 1.) * z2 - (4. * w2 + 2. * w) * z - 2. * z3 + w + 1.) * r
+                   + 2. * z * (z - 1.) * (w_z - w) + ((3. - 2. * w) * z2 + (2. - 4. * w) * z + 1.) * L) / (6. * z * sqr(d));
+    double C_A1 = (2. * (w - 1.) * ((3. * w + 1.) * z - z2 - 1.) * r + 12. * z * (w_z - w) - (z2 - 1.) * L + 4. * z * d * omega) / (6. * z * d);
+    double C_A2 = - (((4. * w2 - 2. * w) * z2 + (2. * w2 - 5. * w - 1.) * z + (1. - w) * z3 + 2.) * r
+                     + z * (2. * (z + 1.) * (w_z - w) + (z2 - (4. * w + 2.) * z + 2. * w + 3.) * L)) / (6. * z2 * sqr(d));
+    double C_A3 = ((2. * z3 + (2. * w2 - 5. * w - 1.) * z2 + (4. * w2 - 2. * w) * z - w + 1.) * r
+                   + 2. * z * (z + 1.) * (w_z - w) - ((2. * w + 3.) * z2 - (4. * w + 2.) * z + 1.) * L) / (6. * z * sqr(d));
+    return {C_S, C_P, C_V1, C_V2, C_V3, C_A1, C_A2, C_A3};
+}
+
+std::array<double, 8> lambda_c_star_form_factors(int id_to, double w) {
+    auto C = heavy_quark_alpha_s_corrections(w, m_c_pole / m_b_pole);
+    double C_V1 = C[2], C_V2 = C[3], C_V3 = C[4], C_A1 = C[5], C_A2 = C[6], C_A3 = C[7];
+    double a = alpha_s_hat, s = sigma_1_hat, L = Lambda_bar, Lp = Lambda_bar_prime, pc = phi_c_hat, pb = phi_b_hat;
+    double sigma = sigma_1 * (1. + sigma_slope * (w - 1.));
+    if (std::abs(id_to) == pdg::Lambda_c_2595) { // sqrt(3) d_X / sigma, eq. (16)
+        double d_V1 = w - 1. + C_V1 * (w - 1.) * a + eps_b * (w * L - Lp) + eps_c * (3. * (Lp * w - L) - 2. * (sqr(w) - 1.) * s - 2. * (w - 1.) * pc);
+        double d_V2 = - 2. - (2. * C_V1 + C_V2 * (w + 1.)) * a + 4. * eps_c * pc - 2. * eps_b * (L + Lp - (w + 1.) * s + pb);
+        double d_V3 = - C_V3 * (w + 1.) * a + 2. * eps_b * (L + Lp - (w + 1.) * s - pb);
+        double d_A1 = w + 1. + C_A1 * (w + 1.) * a + eps_b * (w * L - Lp) + eps_c * (3. * (Lp * w - L) - 2. * (sqr(w) - 1.) * s - 2. * (w + 1.) * pc);
+        double d_A2 = - 2. - (2. * C_A1 + C_A2 * (w - 1.)) * a + 4. * eps_c * pc + 2. * eps_b * (Lp - L - (w - 1.) * s + pb);
+        double d_A3 = - C_A3 * (w - 1.) * a - 2. * eps_b * (L - Lp + (w - 1.) * s + pb);
+        double n = sigma / std::sqrt(3.);
+        return {n * d_V1, n * d_V2, n * d_V3, n * d_A1, n * d_A2, n * d_A3, 0., 0.};
+    }
+    if (std::abs(id_to) != pdg::Lambda_c_2625) {
+        warn("lambda_c_star_form_factors: no Lambda_c* with id", id_to);
+        return {};
+    }
+    // l_X / sigma, eq. (17)
+    double l_V1 = 1. + C_V1 * a + eps_c * ((w + 1.) * s + pc) + eps_b * (L + Lp - (w + 1.) * s + pb);
+    double l_V2 = C_V2 * a - 2. * eps_c * s;
+    double l_V3 = C_V3 * a - 2. * eps_b * (Lp - w * s + pb);
+    double l_V4 = - 2. * eps_b * (L - w * Lp + (sqr(w) - 1.) * s - (w - 1.) * pb);
+    double l_A1 = 1. + C_A1 * a + eps_c * ((w - 1.) * s + pc) + eps_b * (L - Lp + (w - 1.) * s - pb);
+    double l_A2 = C_A2 * a - 2. * eps_c * s;
+    double l_A3 = C_A3 * a + 2. * eps_b * (Lp - w * s + pb);
+    double l_A4 = 2. * eps_b * (L - w * Lp + (sqr(w) - 1.) * s - (w + 1.) * pb);
+    return {sigma * l_V1, sigma * l_V2, sigma * l_V3, sigma * l_V4, sigma * l_A1, sigma * l_A2, sigma * l_A3, sigma * l_A4};
+}
+
+// The currents of eqs. (3) and (6) of 2105.09330 with v = p / m_b, v' = p_c / m_c:
+// 1/2-: <Lambda_c*|cbar gamma^mu (1 - gamma_5) b|Lambda_b> = ubar_c [(d_V1 gamma^mu + d_V2 v^mu + d_V3 v'^mu) gamma_5
+//       - (d_A1 gamma^mu + d_A2 v^mu + d_A3 v'^mu)] u_b, spin sum of the Lambda_c* (p_c + m_c);
+// 3/2-: ubar_alpha Gamma^{alpha mu} u_b with Gamma = v^alpha (l_V1 gamma^mu + l_V2 v^mu + l_V3 v'^mu) + l_V4 g^{alpha mu}
+//       - [v^alpha (l_A1 gamma^mu + l_A2 v^mu + l_A3 v'^mu) + l_A4 g^{alpha mu}] gamma_5, Rarita-Schwinger spin sum (eq. (4)
+//       of arXiv:2103.08775, lower indices, p = p_c) sum u_beta ubar_alpha = -(p_c + m_c) [g_{beta alpha} - gamma_beta
+//       gamma_alpha / 3 - 2 p_beta p_alpha / (3 m_c^2) - (gamma_beta p_alpha - gamma_alpha p_beta) / (3 m_c)].
+// The traces equal explicit spinors (Clebsch-Gordan sums for the 3/2) and the helicity amplitudes of app. A of 2105.09330.
+double lambda_c_star_matrix_element(int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+    if (!is_excited_lambda_c(std::abs(id_to))) {
+        warn("lambda_c_star_matrix_element: no Lambda_c* with id", id_to);
+        return 0.;
+    }
+    double m_b = p.mCalc(), m_c = p_c.mCalc();
+    auto v = p / m_b, v_c = p_c / m_c;
+    auto f = lambda_c_star_form_factors(id_to, v * v_c);
+    auto baryon_b = slash(p) + Complex(m_b) * one;
+    std::array<std::array<Complex, 4>, 4> hadronic;
+    if (std::abs(id_to) == pdg::Lambda_c_2595) {
+        std::array<Matrix, 4> left, right;
+        auto baryon_c = slash(p_c) + Complex(m_c) * one;
+        for (int mu = 0; mu < 4; ++mu) {
+            auto current = (Complex(f[0]) * gamma[mu] + Complex(f[1] * component(v, mu) + f[2] * component(v_c, mu)) * one) * gamma5
+                           - (Complex(f[3]) * gamma[mu] + Complex(f[4] * component(v, mu) + f[5] * component(v_c, mu)) * one);
+            left[mu] = baryon_c * current * baryon_b;
+            right[mu] = bar(current);
+        }
+        for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) hadronic[mu][nu] = trace(left[mu] * right[nu]);
+    } else { // Lambda_c(2625)
+        std::array<std::array<Matrix, 4>, 4> current, spin_sum; // [alpha][mu] upper indices; [beta][alpha] lower indices
+        for (int alpha = 0; alpha < 4; ++alpha) for (int mu = 0; mu < 4; ++mu) {
+            double g = alpha == mu ? metric[mu] : 0., v_alpha = component(v, alpha);
+            current[alpha][mu] = Complex(v_alpha) * (Complex(f[0]) * gamma[mu] + Complex(f[1] * component(v, mu) + f[2] * component(v_c, mu)) * one) + Complex(f[3] * g) * one
+                                 - (Complex(v_alpha) * (Complex(f[4]) * gamma[mu] + Complex(f[5] * component(v, mu) + f[6] * component(v_c, mu)) * one) + Complex(f[7] * g) * one) * gamma5;
+        }
+        auto baryon_c = Complex(-1.) * (slash(p_c) + Complex(m_c) * one);
+        for (int beta = 0; beta < 4; ++beta) for (int alpha = 0; alpha < 4; ++alpha) {
+            double g = alpha == beta ? metric[beta] : 0., p_beta = metric[beta] * component(p_c, beta), p_alpha = metric[alpha] * component(p_c, alpha);
+            auto gamma_beta = Complex(metric[beta]) * gamma[beta], gamma_alpha = Complex(metric[alpha]) * gamma[alpha];
+            spin_sum[beta][alpha] = baryon_c * (Complex(g - 2. * p_beta * p_alpha / (3. * sqr(m_c))) * one - Complex(1. / 3.) * gamma_beta * gamma_alpha
+                                                - Complex(1. / (3. * m_c)) * (Complex(p_alpha) * gamma_beta - Complex(p_beta) * gamma_alpha));
+        }
+        std::array<std::array<Matrix, 4>, 4> left, right; // [beta][mu]: sum_alpha S_{beta alpha} Gamma^{alpha mu} (p + m_b); bar(Gamma^{beta nu})
+        for (int beta = 0; beta < 4; ++beta) for (int mu = 0; mu < 4; ++mu) {
+            Matrix sum{};
+            for (int alpha = 0; alpha < 4; ++alpha) sum = sum + spin_sum[beta][alpha] * current[alpha][mu];
+            left[beta][mu] = sum * baryon_b;
+            right[beta][mu] = bar(current[beta][mu]);
+        }
+        for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) {
+            Complex sum = 0.;
+            for (int beta = 0; beta < 4; ++beta) sum += trace(left[beta][mu] * right[beta][nu]);
+            hadronic[mu][nu] = sum;
+        }
+    }
+    auto leptonic = lepton_trace(k_l, k_N);
+    Complex sum = 0.;
+    for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) sum += hadronic[mu][nu] * leptonic[mu][nu];
+    return sum.real() / 4.;
+}
+
+double lambda_c_star_width(int id_to, double m_b, double m_c, double m_l, double m_N) {
+    return baryon_width([id_to](Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+        return lambda_c_star_matrix_element(id_to, p, p_c, k_l, k_N);
+    }, m_b, m_c, m_l, m_N);
 }
 
 double lambda_b_matrix_element(Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {

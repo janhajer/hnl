@@ -40,7 +40,7 @@ bool has_matrix_element(int id_from, int id_to) {
     using namespace pdg;
     id_from = std::abs(id_from);
     id_to = std::abs(id_to);
-    if (id_from == Lambda_b) return id_to == Lambda_c || id_to == proton;
+    if (id_from == Lambda_b) return id_to == Lambda_c || id_to == proton || is_excited_lambda_c(id_to);
     if (id_from == Xi_b_minus || id_from == Xi_b_0) return id_to == (id_from == Xi_b_minus ? Xi_c_0 : Xi_c_plus);
     if (id_from == Lambda_c) return id_to == Lambda;
     if (is_excited_charm(id_to)) return is_B(id_from) || is_B_s(id_from);
@@ -429,6 +429,7 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
 
 double MesonDecays::matrix_element(int id_from, int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
     if (std::abs(id_to) == pdg::proton) return lambda_b_proton_matrix_element(p, p_to, k_l, k_N); // Lambda_b -> p l N
+    if (is_excited_lambda_c(std::abs(id_to))) return lambda_c_star_matrix_element(id_to, p, p_to, k_l, k_N); // Lambda_b -> Lambda_c(2595, 2625) l N
     if (std::abs(id_from) == pdg::Lambda_b || std::abs(id_from) == pdg::Xi_b_minus || std::abs(id_from) == pdg::Xi_b_0)
         return lambda_b_matrix_element(p, p_to, k_l, k_N); // Lambda_b -> Lambda_c, Xi_b -> Xi_c l N
     if (std::abs(id_from) == pdg::Lambda_c) return lambda_c_matrix_element(p, p_to, k_l, k_N); // Lambda_c -> Lambda l N
