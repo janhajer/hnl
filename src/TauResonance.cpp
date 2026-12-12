@@ -16,12 +16,16 @@
 
 namespace hnl {
 
-// Gamma(tau -> N h_P) and Gamma(tau -> N h_V) of 1805.08567 without G_F^2 |V_UD|^2 |U_tau|^2
-double tau_meson_width(double m_tau, double m_N, int meson, double m_meson) {
+// Gamma(tau -> N h_P) and Gamma(tau -> N h_V) of 1805.08567 without G_F^2 |V_UD|^2 |U_tau|^2; for the rho and K* the narrow
+// V replaced by the vector current
+double tau_meson_width(Pythia8::ParticleData& particle_data, double m_N, int meson) {
+    double m_tau = particle_data.m0(pdg::tau), m_meson = particle_data.m0(meson);
+    double constant = decay_constant(meson);
+    if (is_rho(meson) || is_K_star(meson))
+        return sqr(constant) * Pythia8::pow3(m_tau) / (16. * M_PI) * vector_current_kinematics(particle_data, meson, m_tau, m_N);
     if (m_tau <= m_N + m_meson) return 0.;
     double y_N2 = sqr(m_N / m_tau), y_h2 = sqr(m_meson / m_tau);
     double root = std::sqrt(kallen(1., y_N2, y_h2));
-    double constant = decay_constant(meson);
     if (is_vector_meson(meson))
         return sqr(constant) * Pythia8::pow3(m_tau) / (16. * M_PI * sqr(m_meson)) * (sqr(1. - y_N2) + y_h2 * (1. + y_N2 - 2. * y_h2)) * root;
     return sqr(constant) * Pythia8::pow3(m_tau) / (16. * M_PI) * (sqr(1. - y_N2) - y_h2 * (1. + y_N2)) * root;
@@ -83,7 +87,7 @@ double TauResonance::hnl_width(Pythia8::DecayChannel const& channel) {
         double coupling = neutrino_coupling(neutrino, pdg::nu_tau);
         if (coupling <= 0.) return 0.;
         double V2 = coupSMPtr->V2CKMid(pdg::up, meson == pdg::pi_plus || meson == pdg::rho_plus ? pdg::down : pdg::strange);
-        return G_F2 * V2 * coupling * tau_meson_width(m_tau, particleDataPtr->m0(neutrino), meson, particleDataPtr->m0(meson));
+        return G_F2 * V2 * coupling * tau_meson_width(*particleDataPtr, particleDataPtr->m0(neutrino), meson);
     }
     if (is_heavy_neutral_lepton(channel.product(0))) { // N l nubar_l
         int neutrino = channel.product(0), lepton = channel.product(1);

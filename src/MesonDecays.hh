@@ -23,7 +23,9 @@ struct MesonDecays : public Pythia8::DecayHandler {
     MesonDecays(Pythia8::Pythia& pythia, std::vector<int> const& mesons_);
     ~MesonDecays();
     bool decay(std::vector<int>& ids, std::vector<double>& masses, std::vector<Pythia8::Vec4>& momenta, int line, Pythia8::Event const& event) override;
-    // the HNLs, which Pythia sends here first, and the spin-one mesons from their decays; their products as a chain (mothers)
+    // the HNLs, which Pythia sends here first, and the spin-one mesons from their decays; their products as a chain (mothers).
+    // The taus through decay(), where the channel is picked (also by handlers deriving from this one), with the two
+    // pseudoscalars of the rho or K* of tau -> N V added as products of the V.
     bool chainDecay(std::vector<int>& ids, std::vector<int>& mothers, std::vector<double>& masses, std::vector<Pythia8::Vec4>& momenta, int line, Pythia8::Event const& event) override;
     // the mesons, and the HNLs and spin-one mesons if hnl_spin
     std::vector<int> handledParticles() override;
@@ -58,13 +60,17 @@ private:
     // a spin-one meson from an HNL decayed here
     bool vector_decay(std::vector<int>& ids, std::vector<int>& mothers, std::vector<double>& masses, std::vector<Pythia8::Vec4>& momenta, int line, Pythia8::Event const& event);
     // tau at rest -> N h, N l nubar_l or nu_tau l N (products as in the decay table), with the V-A matrix element of an
-    // unpolarised tau; decay() then turns the products to the spin of the tau
-    bool tau_decay(std::vector<int> const& products, double m_tau, std::vector<double>& product_masses, std::vector<Pythia8::Vec4>& product_momenta);
+    // unpolarised tau; decay() then turns the products to the spin of the tau. The rho and K* of N V with the vector current
+    // (NeutrinoDecays::vector_meson()): their two pseudoscalars, or another decay of theirs, follow with mother 2 (the V).
+    bool tau_decay(std::vector<int> const& products, double m_tau, Products& result);
+    // the V of tau -> N V (products), undecayed, into a decay other than two pseudoscalars
+    void vector_other_decay(Products& products);
     Pythia8::ParticleData* particle_data;
     Pythia8::Rndm* rndm;
     Pythia8::Settings* settings;
     std::unique_ptr<Pythia8::Pythia> hadroniser; // fragments the quarks of HNL decays
     bool leave_to_pythia = false; // chainDecay() has switched off channels for Pythia's decay that follows
+    Products vector_products; // from decay() of a tau: the products of the V of tau -> N V, which chainDecay() adds
     std::vector<int> mesons;
     MesonThreeBodyWidth three_body_width;
     NeutrinoDecays neutrino_decays;

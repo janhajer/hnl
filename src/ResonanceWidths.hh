@@ -16,6 +16,13 @@ namespace hnl
 // decay constant of a meson in the conventions of 1805.08567: f [GeV] of the pseudoscalars, g_V = f_V m_V [GeV^2] of the vectors
 double decay_constant(int id);
 
+// Width of f(m) -> f'(m_l) V for the rho and K*, which decay into two pseudoscalars through the vector current, over
+// G_F^2 g_V^2 |V|^2 |U|^2 m^3 / (16 pi): the narrow-V kinematics at m_V^2 (sqrt(lambda) [(1 - x_l)^2 + x (1 + x_l) - 2 x^2] / s,
+// x = s / m^2, x_l = m_l^2 / m^2) replaced by its average over the spectral function of the current, open from m_l + m_1 + m_2
+// and equal to the narrow width for tau -> nu_tau V (m = m_tau, m_l = 0), from which g_rho and g_K* come. N -> l V and nu V0
+// (NeutrinoResonance), tau -> N V (TauResonance, m = m_tau, m_l = m_N).
+double vector_current_kinematics(Pythia8::ParticleData& particle_data, int meson, double m, double m_l);
+
 // a meson with its HNL channels: two-body P -> N l and V -> N nu, three-body P -> M l N; widths of arXiv:1805.08567
 struct MesonResonance : public Resonance {
     MesonResonance(Pythia8::Pythia& pythia, Coupling const& neutrino_coupling_, int id_from);
@@ -58,7 +65,6 @@ private:
     double correction_factor(int id);
     double coupling(int neutrino);
     double qcd_factor();
-    double vector_current_kinematics(int meson, double m_l);
     double width_charged_meson(int lepton, int meson);
     double width_neutral_meson(int neutrino, int meson);
     double width_charged_fermions(int lepton, int up, int down);

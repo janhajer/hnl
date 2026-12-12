@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <map>
 #include <string>
@@ -47,12 +48,19 @@ bool has_matrix_element(int id_from, int id_to) {
     return is_meson(id_from) && has_form_factors(id_from, id_to);
 }
 
+// the two pseudoscalars of the rho or K* of tau -> N V
+bool is_pseudoscalar_pair(int id_1, int id_2) {
+    auto pseudoscalar = [](int id) { return is_pi(std::abs(id)) || is_K(std::abs(id)); };
+    return pseudoscalar(id_1) && pseudoscalar(id_2);
+}
+
 // |M|^2 of tau -> N h, N l nubar_l or nu_tau l N (products in the order of the channel) with k_tau in the line of the tau,
 // k_tau - L m_tau s for a tau of spin s: [ubar_N h (1 - gamma_5) u_tau] with h = p_h (vectors: summed over their
-// polarisations), 64 (k_tau k_c)(k_a k_b)
+// polarisations; N V P_1 P_2: the vector current (p_1 - p_2)_T, whose form factor depends on m(V) only), 64 (k_tau k_c)(k_a k_b)
 double tau_matrix_element(std::vector<int> const& products, Pythia8::Vec4 const& k_tau, std::vector<Pythia8::Vec4> const& k) {
-    if (products.size() == 2) return is_vector_meson(std::abs(products[1])) ? vector_lepton_tensor(k[1], k_tau, k[0]) : lepton_tensor(k[1], k_tau, k[0]);
-    return tau_leptonic_matrix_element(k_tau, k[0], k[1], k[2]);
+    if (products.size() == 4 && is_pseudoscalar_pair(products[2], products[3])) return lepton_tensor(transverse_current(k[2], k[3]), k_tau, k[0]);
+    if (is_lepton(std::abs(products[1]))) return tau_leptonic_matrix_element(k_tau, k[0], k[1], k[2]);
+    return is_vector_meson(std::abs(products[1])) ? vector_lepton_tensor(k[1], k_tau, k[0]) : lepton_tensor(k[1], k_tau, k[0]);
 }
 
 }
@@ -79,6 +87,21 @@ bool MesonDecays::chainDecay(std::vector<int>& ids, std::vector<int>& mothers, s
     restore();
     leave_to_pythia = false;
     int id = ids[0];
+    if (std::abs(id) == pdg::tau) {
+        vector_products = Products();
+        if (!decay(ids, masses, momenta, line, event)) {
+            leave_to_pythia = true; // Pythia calls decay() again and then decays the tau itself
+            return false;
+        }
+        mothers.resize(ids.size(), 0);
+        for (std::size_t pos = 0; pos < vector_products.ids.size(); ++pos) {
+            ids.push_back(vector_products.ids[pos]);
+            mothers.push_back(vector_products.mothers[pos]);
+            masses.push_back(vector_products.masses[pos]);
+            momenta.push_back(vector_products.momenta[pos]);
+        }
+        return true;
+    }
     if (!hnl_spin) return false;
     if (is_spin_one(*particle_data, id)) return vector_decay(ids, mothers, masses, momenta, line, event);
     if (!is_heavy_neutral_lepton(std::abs(id))) return false; // mesons: decay()
@@ -304,7 +327,7 @@ Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
         return v;
     };
     Pythia8::Vec4 P(0., 0., 0., m), k_N = at_rest(particle.p()), k_l, k_nu, p_h; // k_N: the HNL or the tau
-    int L = lepton_number(parent.id()), id_l = 0, id_nu = 0, id_h = 0, others = 0; // L: lepton number of the HNL
+    int L = lepton_number(parent.id()), id_l = 0, id_nu = 0, id_h = 0, line_h = 0, others = 0; // L: lepton number of the HNL
     for (auto daughter : parent.daughterList()) if (daughter != line) {
         int id = event[daughter].id();
         L -= lepton_number(id);
@@ -318,6 +341,7 @@ Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
             k_l = momentum;
         } else {
             id_h = id;
+            line_h = daughter;
             p_h = momentum;
         }
     }
@@ -333,8 +357,20 @@ Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
     } else if (parent.idAbs() == pdg::tau) { // tau -> N X: tau_matrix_element() of the polarised tau over the slot of the HNL
         auto k_tau = P - lepton_number(parent.id()) * m * at_rest(polarisation(event, particle.mother1()));
         int id = particle.id();
-        if (others == 1 && id_h != 0) // (N, h)
-            J = gradient([&](Pythia8::Vec4 const& v) { return tau_matrix_element({id, id_h}, k_tau, {v, p_h}); });
+        if (others == 1 && id_h != 0) { // (N, h), and (N, V, P_1, P_2) if the V has decayed here into two pseudoscalars
+            std::vector<int> ids{id, id_h};
+            std::vector<Pythia8::Vec4> k{Pythia8::Vec4(), p_h};
+            auto pair = event[line_h].daughterList();
+            if (pair.size() == 2 && event[pair[0]].statusAbs() == 93 && is_pseudoscalar_pair(event[pair[0]].id(), event[pair[1]].id()))
+                for (int product : pair) {
+                    ids.push_back(event[product].id());
+                    k.push_back(at_rest(event[product].p()));
+                }
+            J = gradient([&](Pythia8::Vec4 const& v) {
+                k[0] = v;
+                return tau_matrix_element(ids, k_tau, k);
+            });
+        }
         else if (others == 2 && id_l != 0 && std::abs(id_nu) == pdg::nu_tau) // (nu_tau, l, N)
             J = gradient([&](Pythia8::Vec4 const& v) { return tau_matrix_element({id_nu, id_l, id}, k_tau, {k_nu, k_l, v}); });
         else if (others == 2 && id_l != 0 && id_nu != 0) // (N, l, nubar_l)
@@ -376,23 +412,33 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
         int product = channel.product(pos);
         products.push_back(id < 0 && particle_data->hasAnti(product) ? -product : product);
     }
-    if (std::abs(id) == pdg::tau) {
-        std::vector<double> product_masses;
-        std::vector<Pythia8::Vec4> product_momenta;
-        if (!tau_decay(products, masses[0], product_masses, product_momenta)) return false;
+    if (std::abs(id) == pdg::tau) { // the products of a V of tau -> N V go to chainDecay()
+        Products result;
+        if (!tau_decay(products, masses[0], result)) {
+            warn("MesonDecays: no decay of the tau into", products);
+            return false;
+        }
         auto s = polarisation(event, line); // of the tau from its production (zero without hnl_spin), then in its rest frame
         s.bstback(momenta[0], masses[0]);
         Pythia8::Vec4 p(0., 0., 0., masses[0]);
         auto spin_matrix_element = [&](Pythia8::Vec4 const& spin) {
-            return tau_matrix_element(products, p - lepton_number(id) * masses[0] * spin, product_momenta);
+            return tau_matrix_element(result.ids, p - lepton_number(id) * masses[0] * spin, result.momenta);
         };
-        if (s.pAbs2() > 0. && !rotate_with_spin(*rndm, product_momenta, s, spin_matrix_element))
+        if (s.pAbs2() > 0. && !rotate_with_spin(*rndm, result.momenta, s, spin_matrix_element))
             warn("MesonDecays: no orientation accepted for tau ->", products);
-        for (std::size_t pos = 0; pos < products.size(); ++pos) {
-            product_momenta[pos].bst(momenta[0], masses[0]);
-            ids.push_back(products[pos]);
-            masses.push_back(product_masses[pos]);
-            momenta.push_back(product_momenta[pos]);
+        for (std::size_t pos = 0; pos < result.ids.size(); ++pos) {
+            auto momentum = result.momenta[pos];
+            momentum.bst(momenta[0], masses[0]);
+            if (result.mothers[pos] == 0) {
+                ids.push_back(result.ids[pos]);
+                masses.push_back(result.masses[pos]);
+                momenta.push_back(momentum);
+            } else {
+                vector_products.ids.push_back(result.ids[pos]);
+                vector_products.mothers.push_back(result.mothers[pos]);
+                vector_products.masses.push_back(result.masses[pos]);
+                vector_products.momenta.push_back(momentum);
+            }
         }
         return true;
     }
@@ -499,15 +545,23 @@ bool MesonDecays::three_body(int id_from, int id_to, double m_from, double m_to,
     return false;
 }
 
-bool MesonDecays::tau_decay(std::vector<int> const& products, double m_tau, std::vector<double>& product_masses, std::vector<Pythia8::Vec4>& product_momenta) {
+bool MesonDecays::tau_decay(std::vector<int> const& products, double m_tau, Products& result) {
+    result = Products();
+    result.ids = products;
+    result.mothers.assign(products.size(), 0);
+    if (products.size() == 2 && (is_rho(std::abs(products[1])) || is_K_star(std::abs(products[1])))) { // N V, V -> P_1 P_2
+        if (!neutrino_decays.vector_meson(m_tau, result)) return false;
+        if (result.ids.size() == 2) vector_other_decay(result);
+        return true;
+    }
     if (products.size() == 2) { // N h, isotropic
         double m_N = particle_data->m0(products[0]);
         for (int tries = 0; tries < 10; ++tries) {
-            double m_h = particle_data->mSel(products[1]); // rho, K*: Breit-Wigner
+            double m_h = particle_data->mSel(products[1]);
             if (m_tau <= m_N + m_h) continue;
             auto [k_N, k_h] = rndm->phaseSpace2(m_tau, m_N, m_h);
-            product_masses = {m_N, m_h};
-            product_momenta = {k_N, k_h};
+            result.masses = {m_N, m_h};
+            result.momenta = {k_N, k_h};
             return true;
         }
         return false;
@@ -550,11 +604,56 @@ bool MesonDecays::tau_decay(std::vector<int> const& products, double m_tau, std:
         double theta = std::acos(2. * rndm->flat() - 1.);
         double phi = 2. * M_PI * rndm->flat();
         for (auto* momentum : {&k_a, &k_b, &k_c}) momentum->rot(theta, phi);
-        product_masses = {m_a, m_b, m_c};
-        product_momenta = {k_a, k_b, k_c};
+        result.masses = {m_a, m_b, m_c};
+        result.momenta = {k_a, k_b, k_c};
         return true;
     }
     return false;
+}
+
+// The rho or K* of tau -> N V that NeutrinoDecays::vector_meson() has left undecayed with the mass of the current, because
+// it picked another than a two-pseudoscalar decay (rho+ -> pi+ gamma 4.5e-4, K*+ -> K+ gamma 1e-3): picked again among
+// those as Pythia would, two-body isotropic in the V frame (no correlation with the tau); a V that may not decay, or a
+// decay of more bodies or that does not fit, is left to Pythia.
+void MesonDecays::vector_other_decay(Products& products) {
+    int id = products.ids[1];
+    double m = products.masses[1];
+    auto entry = particle_data->particleDataEntryPtr(id);
+    if (!entry->canDecay() || !entry->mayDecay() || !entry->preparePick(id)) return;
+    std::vector<int> others;
+    double sum = 0.;
+    for (int pos = 0; pos < entry->sizeChannels(); ++pos) {
+        auto const& channel = entry->channel(pos);
+        bool pair = channel.multiplicity() == 2 && particle_data->spinType(channel.product(0)) == 1 && particle_data->spinType(channel.product(1)) == 1;
+        if (pair || channel.currentBR() <= 0.) continue;
+        others.push_back(pos);
+        sum += channel.currentBR();
+    }
+    if (others.empty()) return;
+    double left = sum * rndm->flat();
+    int picked = others.back();
+    for (int pos : others) {
+        left -= entry->channel(pos).currentBR();
+        if (left <= 0.) {
+            picked = pos;
+            break;
+        }
+    }
+    auto const& channel = entry->channel(picked);
+    if (channel.multiplicity() != 2) return;
+    std::array<int, 2> ids{};
+    std::array<double, 2> masses{};
+    for (int pos = 0; pos < 2; ++pos) {
+        ids[pos] = id < 0 && particle_data->hasAnti(channel.product(pos)) ? -channel.product(pos) : channel.product(pos);
+        masses[pos] = particle_data->mSel(ids[pos]);
+    }
+    if (masses[0] + masses[1] >= m) return;
+    auto [k_1, k_2] = rndm->phaseSpace2(m, masses[0], masses[1]);
+    for (auto* k : {&k_1, &k_2}) k->bst(products.momenta[1], m);
+    products.ids.insert(products.ids.end(), ids.begin(), ids.end());
+    products.mothers.insert(products.mothers.end(), {2, 2});
+    products.masses.insert(products.masses.end(), masses.begin(), masses.end());
+    products.momenta.insert(products.momenta.end(), {k_1, k_2});
 }
 
 }

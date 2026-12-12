@@ -399,7 +399,8 @@ std::vector<int> neutral_currents() {
 }
 
 // sqrt(lambda(1, x, x_l)) [(1 - x_l)^2 + x (1 + x_l) - 2 x^2] / s with x = s / m^2, x_l = m_l^2 / m^2: the width of N -> l V for a
-// narrow V of mass^2 s over G_F^2 g_V^2 |V|^2 |U|^2 m^3 / (16 pi), and of N -> nu V0 with m_l = 0
+// narrow V of mass^2 s over G_F^2 g_V^2 |V|^2 |U|^2 m^3 / (16 pi), of N -> nu V0 with m_l = 0, and of tau -> N V with m = m_tau,
+// m_l = m_N (the spin-summed |M|^2 is symmetric in the two fermions)
 double vector_kinematics(double m, double m_l, double s) {
     auto x = s / sqr(m);
     auto x_l = sqr(m_l / m);
@@ -432,6 +433,12 @@ double vector_current_integral(Pythia8::ParticleData& particle_data, int meson, 
 
 }
 
+double vector_current_kinematics(Pythia8::ParticleData& particle_data, int meson, double m, double m_l) {
+    auto m_tau = particle_data.m0(pdg::tau);
+    return vector_kinematics(m_tau, 0., sqr(particle_data.m0(meson))) * vector_current_integral(particle_data, meson, m, m_l)
+        / vector_current_integral(particle_data, meson, m_tau, 0.);
+}
+
 double L(double x2) {
     if (x2 < 0.000026112) return -21.; // The log becomes complex for electrons; this approximate value is irrelevant as it will be multiplied by a very small number.
     auto sqrt = std::sqrt(1. - 4. * x2);
@@ -447,21 +454,13 @@ double NeutrinoResonance::qcd_factor() { // Delta_QCD of 1805.08567 with alpha_s
     return 1. + alpha + 5.2 * sqr(alpha) + 26.4 * cube(alpha);
 }
 
-// N -> l V and nu V0 for the rho and K*, which decay into two pseudoscalars through the vector current: vector_kinematics() at
-// m_V^2 replaced by its average over the spectral function of the current, equal to it at m_N = m_tau and m_l = 0 (tau ->
-// nu_tau V, from which g_rho and g_K* come). Below m_l + m_V the channel stays open down to m_l + m_1 + m_2.
-double NeutrinoResonance::vector_current_kinematics(int meson, double m_l) {
-    auto m_tau = particleDataPtr->m0(pdg::tau);
-    return vector_kinematics(m_tau, 0., sqr(particleDataPtr->m0(meson))) * vector_current_integral(*particleDataPtr, meson, mHat, m_l)
-        / vector_current_integral(*particleDataPtr, meson, m_tau, 0.);
-}
 
 double NeutrinoResonance::width_charged_meson(int lepton, int meson) {
     auto m_l = particleDataPtr->m0(lepton);
     auto m_h = particleDataPtr->m0(meson);
     auto [up, down] = current_of(meson);
     auto width = sqr(coupSMPtr->GF() * decay_constant(meson)) * CKM2(up, down) * Pythia8::pow3(mHat) / 16. / M_PI;
-    if (is_rho(meson) || is_K_star(meson)) return width * coupling(neutrino_of(lepton)) * vector_current_kinematics(meson, m_l);
+    if (is_rho(meson) || is_K_star(meson)) return width * coupling(neutrino_of(lepton)) * vector_current_kinematics(*particleDataPtr, meson, mHat, m_l);
     if (mHat <= m_l + m_h) return 0.;
     auto x_l = sqr(m_l / mHat);
     auto x_h = sqr(m_h / mHat);
@@ -472,7 +471,7 @@ double NeutrinoResonance::width_charged_meson(int lepton, int meson) {
 
 double NeutrinoResonance::width_neutral_meson(int neutrino, int meson) {
     auto width = sqr(coupSMPtr->GF() * decay_constant(meson)) * Pythia8::pow3(mHat) / 32. / M_PI;
-    if (is_rho(meson)) return width * coupling(neutrino) * sqr(correction_factor(meson)) * vector_current_kinematics(meson, 0.);
+    if (is_rho(meson)) return width * coupling(neutrino) * sqr(correction_factor(meson)) * vector_current_kinematics(*particleDataPtr, meson, mHat, 0.);
     auto m_h = particleDataPtr->m0(meson);
     if (mHat <= m_h) return 0.;
     auto x_h = sqr(m_h / mHat);

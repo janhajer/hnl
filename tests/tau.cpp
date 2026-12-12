@@ -73,8 +73,8 @@ TEST_CASE("tau -> N pi and N K of a light HNL reproduce the measured tau -> nu p
     pythia.init();
     double width = hnl::tau_to_Gamma(pythia.particleData.tau0(tau));
     double G_F2 = std::pow(pythia.coupSM.GF(), 2);
-    double pi = G_F2 * pythia.coupSM.V2CKMid(up, down) * hnl::tau_meson_width(m_tau, 1e-4, pi_plus, pythia.particleData.m0(pi_plus));
-    double K = G_F2 * pythia.coupSM.V2CKMid(up, strange) * hnl::tau_meson_width(m_tau, 1e-4, K_plus, pythia.particleData.m0(K_plus));
+    double pi = G_F2 * pythia.coupSM.V2CKMid(up, down) * hnl::tau_meson_width(pythia.particleData, 1e-4, pi_plus);
+    double K = G_F2 * pythia.coupSM.V2CKMid(up, strange) * hnl::tau_meson_width(pythia.particleData, 1e-4, K_plus);
     CHECK_THAT(pi / width, WithinRel(0.1082, 0.02)); // PDG 2025: 10.82(5)%
     CHECK_THAT(K / width, WithinRel(0.00696, 0.03)); // PDG 2025: 0.696(10)%
 }

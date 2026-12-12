@@ -195,14 +195,16 @@ struct NeutrinoDecays {
     // the HNL decay only
     // into the channels other than two pseudoscalars, which decay() has taken.
     VectorStatus decay_vector(Products& chain, int node, double m_N, Pythia8::Vec4 const& s, std::vector<int>& pythia_channels);
+    // a fermion of mass m_N at rest -> f V, products with the ids (and mothers) of f and V set, spin summed: l V and nu V
+    // of the HNL, N V of the tau (MesonDecays). The rho and K* get their mass from the vector current and decay here into
+    // two pseudoscalars (products 2 and 3, mother the V); for their other decays they stay undecayed with that mass. Every
+    // other V isotropic with the mass of its Breit-Wigner.
+    bool vector_meson(double m_N, Products& products);
 private:
     // the products (ids set) of the HNL at rest, distributed as the spin-summed |M|^2
     bool generate(NeutrinoChannel channel, double m_N, Products& products);
     // two products, isotropic, masses from the particle data (as Pythia)
     bool two_body(double m_N, Products& products);
-    // l V or nu V; the rho and K* get their mass from the vector current and decay here into two pseudoscalars, the other
-    // decays and vectors later (decay_vector())
-    bool vector_meson(double m_N, Products& products);
     // the products of a decay of the V (id) in the products of the HNL
     void add_products(Pythia8::DecayChannel const& channel, int id, Products& products) const;
     // m2 = m(V)^2 of N -> l V from the vector current summed over the pairs with weights ratio, and the pair at that mass
