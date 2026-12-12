@@ -58,11 +58,11 @@ std::complex<double> vector_form_factor(Pythia8::ParticleData& particle_data, in
     std::vector<std::tuple<double, double, std::complex<double>>> excitations; // mass, width, weight relative to the V
     if (is_rho(std::abs(id))) excitations = {{1.408, 0.502, -0.167}, {1.700, 0.235, 0.050}}; // HMETau2TwoMesonsViaVector
     if (is_K_star(std::abs(id))) excitations = {{1.414, 0.232, std::polar(0.075, 1.4399)}}; // HMETau2TwoMesonsViaVectorScalar
+    // the rho(770) and K*(892) of the fits that give the weights of the excitations, as in Pythia's currents (Kuhn-Santamaria;
+    // Belle, arXiv:0706.2231), instead of the particle data
     double m = particle_data.m0(id), width = particle_data.mWidth(id);
-    if (is_K_star(std::abs(id))) { // the K*(892) of the fit that gives the K*(1410) weight (Belle, arXiv:0706.2231), as Pythia's current
-        m = 0.89547;
-        width = 0.04619;
-    }
+    if (is_rho(std::abs(id))) std::tie(m, width) = std::make_pair(0.7746, 0.1490);
+    if (is_K_star(std::abs(id))) std::tie(m, width) = std::make_pair(0.89547, 0.04619);
     std::complex<double> sum = breit_wigner(s, m, width, m_1, m_2), norm = 1.;
     for (auto [m_i, width_i, weight] : excitations) {
         sum += weight * breit_wigner(s, m_i, width_i, m_1, m_2);

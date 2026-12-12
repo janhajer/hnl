@@ -381,7 +381,7 @@ TEST_CASE("the rho and K* of N -> l V and nu V0 decay into two mesons with the v
     // products and the branching ratios of its table. Per event the angle of the lepton to the spin closes with the
     // analysing power at m_V = m(P P), and the helicity angle of P_1 in the V frame with its spin-summed <cos^2> there.
     // <m(P P)>, <cos^2> and <E*_l> of the rho against an independent integration with explicit Dirac traces and the form
-    // factor of Pythia's tau decays (rho, rho(1450), rho(1700)); with the rho alone <m> would be 0.699 and 0.781 GeV. At 0.8
+    // factor of Pythia's tau decays (rho, rho(1450), rho(1700)); with the rho alone <m> would be 0.699 and 0.780 GeV. At 0.8
     // GeV, below m_mu + m_rho, the pair comes from the tail of the rho. K0 pi+ and K+ pi0 of the K* with their shares of the
     // width, which depend on m_N near threshold.
     struct Case {
@@ -390,10 +390,10 @@ TEST_CASE("the rho and K* of N -> l V and nu V0 decay into two mesons with the v
         int V;
         double m, cos2, E; // expected means, none if 0
     };
-    std::vector<Case> cases{{2., {{muon, rho_plus}, {-muon, -rho_plus}}, rho_plus, 0.79533, 0.50316, 0.83922},
-        {1., {{muon, rho_plus}, {-muon, -rho_plus}}, rho_plus, 0.70461, 0.39396, 0.25266},
-        {0.8, {{muon, rho_plus}, {-muon, -rho_plus}}, rho_plus, 0.56080, 0.39040, 0.20557}, // below m_mu + m_rho
-        {2., {{nu_mu, rho_0}, {-nu_mu, rho_0}, {nu_tau, rho_0}, {-nu_tau, rho_0}}, rho_0, 0.79605, 0.50381, 0.83611},
+    std::vector<Case> cases{{2., {{muon, rho_plus}, {-muon, -rho_plus}}, rho_plus, 0.79459, 0.50329, 0.83951},
+        {1., {{muon, rho_plus}, {-muon, -rho_plus}}, rho_plus, 0.70416, 0.39410, 0.25299},
+        {0.8, {{muon, rho_plus}, {-muon, -rho_plus}}, rho_plus, 0.56102, 0.39030, 0.20541}, // below m_mu + m_rho
+        {2., {{nu_mu, rho_0}, {-nu_mu, rho_0}, {nu_tau, rho_0}, {-nu_tau, rho_0}}, rho_0, 0.79532, 0.50395, 0.83640},
         {2., {{muon, K_star_plus}, {-muon, -K_star_plus}}, K_star_plus, 0., 0., 0.},
         {0.8, {{muon, K_star_plus}, {-muon, -K_star_plus}}, K_star_plus, 0., 0., 0.}}; // K0 pi+ 0.57 of K pi, K+ pi0 0.43
     for (auto const& [m_N, decays, V_id, m_expected, cos2_expected, E_expected] : cases) {
@@ -541,7 +541,7 @@ TEST_CASE("the widths of N -> l rho, nu rho0 and l K* integrate the vector curre
     // Gamma(N -> mu pi pi0) / Gamma(N -> mu pi) through the tail of the rho (independent integral with explicit traces)
     auto widths = hnl_widths(0.8);
     double mu_rho = widths[{muon, rho_plus}], mu_pi = widths[{muon, pi_plus}];
-    CHECK_THAT(mu_rho / mu_pi, WithinAbs(0.1358, 0.0005));
+    CHECK_THAT(mu_rho / mu_pi, WithinAbs(0.1370, 0.0005));
 }
 
 TEST_CASE("an HNL without a known production decays isotropically", "[spin]") {
@@ -658,8 +658,8 @@ TEST_CASE("HNL decays keep their branching ratios when the channels without spin
         bool rho_decays;
         double m_rho;
     };
-    for (auto [parent, majorana, m_N, rho_decays, m_rho] : std::vector<Case>{{-B_plus, true, 2., false, 0.79533}, {B_plus, false, 2., false, 0.79533},
-             {-B_plus, true, 0.8, false, 0.56080}, {-B_plus, true, 0.8, true, 0.56080}, {-B_plus, true, 0.5, false, 0.34695}}) {
+    for (auto [parent, majorana, m_N, rho_decays, m_rho] : std::vector<Case>{{-B_plus, true, 2., false, 0.79459}, {B_plus, false, 2., false, 0.79459},
+             {-B_plus, true, 0.8, false, 0.56102}, {-B_plus, true, 0.8, true, 0.56102}, {-B_plus, true, 0.5, false, 0.34696}}) {
         INFO("parent " << parent << ", majorana " << majorana << ", m_N " << m_N << ", rho decays " << rho_decays);
         Chain chain(parent, {hnl_id, -muon}, m_N, majorana, {}, true, 3);
         auto& data = chain.pythia.particleData;
