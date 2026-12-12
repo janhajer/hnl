@@ -511,7 +511,7 @@ TEST_CASE("the widths of N -> l rho, nu rho0 and l K* integrate the vector curre
     auto at_tau = hnl_widths(m_tau);
     // tau limit: the charged-current channel with m_l -> 0 is the narrow width of 1805.08567 with g_V from tau -> nu V, and
     // with an electron also Gamma(tau -> nu pi pi0) / Gamma(tau -> nu pi) of PDG 2025 (25.49 / 10.82 %) and of Pythia's tau
-    // table (25.37 / 10.77 %); for the K* 1.20 / 10.82 % (g_K* = 0.1795 gives 2 % less)
+    // table (25.37 / 10.77 %); for the K* 1.20 / 10.82 %
     auto narrow = [&](int V, int down_type) {
         double x = std::pow(data.m0(V) / m_tau, 2);
         return std::pow(pythia.coupSM.GF() * hnl::decay_constant(V) / data.m0(V), 2) * pythia.coupSM.V2CKMid(up, down_type) * std::pow(m_tau, 3) / (16. * M_PI) * std::pow(1. - x, 2) * (1. + 2. * x);
@@ -521,7 +521,7 @@ TEST_CASE("the widths of N -> l rho, nu rho0 and l K* integrate the vector curre
     CHECK_THAT(e_K_star / narrow(K_star_plus, strange), WithinAbs(1., 1e-6));
     CHECK_THAT(e_rho / e_pi / (0.2549 / 0.1082), WithinAbs(1., 0.005));
     CHECK_THAT(e_rho / e_pi / (0.2537447 / 0.1076825), WithinAbs(1., 0.005));
-    CHECK_THAT(e_K_star / e_pi / (0.0120 / 0.1082), WithinAbs(1., 0.03));
+    CHECK_THAT(e_K_star / e_pi / (0.0120 / 0.1082), WithinAbs(1., 0.001));
     for (double m_N : {0.3, 0.4, 0.5, 0.7, 0.8, 0.85, 0.9, 1., 1.5, 2., 3., 5.}) {
         auto widths = hnl_widths(m_N);
         for (auto const& c : cases) {

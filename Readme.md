@@ -138,7 +138,7 @@ Decay constants (`decay_constant()` in `ResonanceWidths.cpp`, conventions of 180
 | rho | 0.162 GeV^2 | 1805.08567, from tau -> rho nu |
 | D*, D_s* | f = 223.5, 268.8 MeV, times the mass | ETMC, arXiv:1707.04529 |
 | omega, phi, J/psi | 0.153, 0.234, 1.29 GeV^2 | 1805.08567 table 9 |
-| K*, a_1 | 0.1795, 0.2839 GeV^2 | tau branching ratios of PDG 2025 |
+| K*, a_1 | 0.1814, 0.2839 GeV^2 | tau branching ratios of PDG 2025 |
 
 Pythia 8.318 defaults replaced in `set_physics_inputs()`:
 
