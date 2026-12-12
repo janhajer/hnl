@@ -3,6 +3,7 @@
 // widths of a heavy HNL against their zero-recoil limit.
 
 #include <cmath>
+#include <map>
 #include <memory>
 
 #include <catch2/catch_test_macros.hpp>
@@ -336,16 +337,19 @@ TEST_CASE("V - A in baryon decays: the lepton is harder than a light HNL in Lamb
     pythia.readString("ProcessLevel:all = off");
     pythia.readString("Print:quiet = on");
     pythia.init();
-    for (auto [from, to] : {std::pair{Lambda_b, Lambda_c}, std::pair{Lambda_c, Lambda}}) {
+    // (Lambda_c(2595), Lambda_c(2625): <E_l> 1.364, 1.303 GeV, <E_N> 1.175, 1.171 GeV from explicit spinors, lcstar.py; 2000
+    // decays resolve the difference to about 0.013 GeV)
+    for (auto [from, to] : {std::pair{Lambda_b, Lambda_c}, std::pair{Lambda_c, Lambda}, std::pair{Lambda_b, Lambda_c_2595}, std::pair{Lambda_b, Lambda_c_2625}}) {
         hnl::MesonDecays decays(pythia, {from});
         double m = pythia.particleData.m0(from), m_to = pythia.particleData.m0(to), E_l = 0., E_N = 0.;
         Pythia8::Vec4 p_to, k_l, k_N;
-        for (int i = 0; i < 20000; ++i) {
+        int decays_count = hnl::is_excited_lambda_c(to) ? 2000 : 20000;
+        for (int i = 0; i < decays_count; ++i) {
             decays.three_body(from, to, m, m_to, 0.000511, 0.001, p_to, k_l, k_N);
             E_l += k_l.e();
             E_N += k_N.e();
         }
-        INFO(from << " -> " << to << ": <E_l> " << E_l / 20000 << ", <E_N> " << E_N / 20000);
+        INFO(from << " -> " << to << ": <E_l> " << E_l / decays_count << ", <E_N> " << E_N / decays_count);
         CHECK((E_l > E_N) == (from == Lambda_b));
     }
 }
@@ -532,4 +536,32 @@ TEST_CASE("Lambda_b -> Lambda_c* l nu: the O(alpha_s) matching at zero recoil, f
     CHECK_THAT(mu_2625 / lambda_c, WithinRel(0.259, 0.06));
     CHECK_THAT(R_2595, WithinAbs(0.15, 0.01));
     CHECK_THAT(R_2625, WithinAbs(0.11, 0.01));
+}
+
+TEST_CASE("Lambda_b -> Lambda_c(2595), Lambda_c(2625) l N in the SM limit against the measured branching ratios", "[widths]") {
+    using namespace hnl::pdg;
+    // BaryonResonance with an HNL of negligible mass and |U|^2 = 1 against PDG 2026: B(Lambda_b -> Lambda_c(2595) l nu) =
+    // (7.9 +4.0 -3.5) 1e-3, B(Lambda_c(2625) l nu) = (1.3 +0.6 -0.5) % (CDF's ratios to Lambda_c mu nu times its 6.2 %)
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_pythia_branching_ratios(pythia);
+    pythia.readString("Print:quiet = on");
+    for (auto hnl : hnl::heavy_neutral_leptons()) hnl::set_pythia_stable(pythia, hnl, 1e-4);
+    auto tau0 = pythia.particleData.tau0(Lambda_b);
+    pythia.addResonancePtr(std::make_shared<hnl::BaryonResonance>(pythia, hnl::neutrino_coupling(1.), Lambda_b));
+    pythia.init();
+    auto const& particle = *pythia.particleData.particleDataEntryPtr(Lambda_b);
+    std::map<int, double> mu, e;
+    for (int i = 0; i < particle.sizeChannels(); ++i) {
+        auto const& channel = particle.channel(i);
+        if (!hnl::has_neutrino(channel)) continue;
+        if (channel.product(0) == N_mu && channel.product(1) == muon) mu[channel.product(2)] += channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
+        if (channel.product(0) == N_e && channel.product(1) == electron) e[channel.product(2)] += channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
+    }
+    INFO("B(mu) " << mu[Lambda_c_2595] << " " << mu[Lambda_c_2625] << ", B(e) " << e[Lambda_c_2595] << " " << e[Lambda_c_2625]);
+    for (auto* br : {&mu, &e}) {
+        CHECK((*br)[Lambda_c_2595] > 0.0079 - 0.0035);
+        CHECK((*br)[Lambda_c_2595] < 0.0079 + 0.0040);
+        CHECK((*br)[Lambda_c_2625] > 0.013 - 0.005);
+        CHECK((*br)[Lambda_c_2625] < 0.013 + 0.006);
+    }
 }

@@ -53,8 +53,8 @@ double lambda_c_star_matrix_element(int id_to, Pythia8::Vec4 const& p, Pythia8::
 // Gamma(Lambda_b -> Lambda_c* l N) / (G_F^2 |V_cb|^2 |U|^2) [GeV^5]
 double lambda_c_star_width(int id_to, double m_b, double m_c, double m_l, double m_N);
 
-// Lambda_b with its HNL channels Lambda_b -> Lambda_c+ l- N, or Lambda_c+ with Lambda_c+ -> Lambda l+ N (id_from = pdg::Lambda_c);
-// width SM plus HNL (Resonance)
+// Lambda_b with its HNL channels Lambda_b -> Lambda_c+, p, Lambda_c(2595)+, Lambda_c(2625)+ l- N, Xi_b with Xi_b -> Xi_c l- N,
+// or Lambda_c+ with Lambda_c+ -> Lambda l+ N (id_from = pdg::Lambda_c); width SM plus HNL (Resonance)
 struct BaryonResonance : public Resonance {
     BaryonResonance(Pythia8::Pythia& pythia, Coupling const& neutrino_coupling_, int id_from = pdg::Lambda_b);
 protected:

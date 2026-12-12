@@ -327,6 +327,7 @@ TEST_CASE("every production of the HNL gives it a polarisation, left-handed if i
     };
     std::vector<Production> productions{{B_0, {hnl_id, -muon, -D_plus}, 1}, {B_0, {hnl_id, -muon, -D_star_plus}, 1}, {-B_0, {hnl_id, -muon, -D_plus}, -1},
         {B_plus, {hnl_id, -muon, -D_0}, 1}, {B_s, {hnl_id, -muon, -D_s}, 1}, {Lambda_b, {hnl_id, muon, Lambda_c}, -1}, {Lambda_b, {hnl_id, muon, proton}, -1},
+        {Lambda_b, {hnl_id, muon, Lambda_c_2595}, -1}, {-Lambda_b, {hnl_id, muon, Lambda_c_2625}, 1},
         {Lambda_c, {hnl_id, -muon, Lambda}, 1}, {tau, {hnl_id, -rho_plus}, 1}, {tau, {nu_tau, muon, hnl_id}, -1},
         {tau, {hnl_id, muon, -nu_mu}, 1}, {D_plus, {hnl_id, -muon, -K_star_0}, 1}, {B_plus, {hnl_id, -muon, -D_2_star_0}, 1},
         {B_c, {hnl_id, -muon, J_psi}, 1}, {B_plus, {hnl_id, -muon, pi_0}, 1}, {K_plus, {hnl_id, -muon, pi_0}, 1}, {J_psi, {hnl_id, -nu_mu}, 1}, {J_psi, {hnl_id, nu_mu}, -1}};

@@ -324,6 +324,8 @@ std::array<double, 8> lambda_c_star_form_factors(int id_to, double w) {
     return {sigma * l_V1, sigma * l_V2, sigma * l_V3, sigma * l_V4, sigma * l_A1, sigma * l_A2, sigma * l_A3, sigma * l_A4};
 }
 
+namespace {
+
 // The currents of eqs. (3) and (6) of 2105.09330 with v = p / m_b, v' = p_c / m_c:
 // 1/2-: <Lambda_c*|cbar gamma^mu (1 - gamma_5) b|Lambda_b> = ubar_c [(d_V1 gamma^mu + d_V2 v^mu + d_V3 v'^mu) gamma_5
 //       - (d_A1 gamma^mu + d_A2 v^mu + d_A3 v'^mu)] u_b, spin sum of the Lambda_c* (p_c + m_c);
@@ -332,16 +334,21 @@ std::array<double, 8> lambda_c_star_form_factors(int id_to, double w) {
 //       of arXiv:2103.08775, lower indices, p = p_c) sum u_beta ubar_alpha = -(p_c + m_c) [g_{beta alpha} - gamma_beta
 //       gamma_alpha / 3 - 2 p_beta p_alpha / (3 m_c^2) - (gamma_beta p_alpha - gamma_alpha p_beta) / (3 m_c)].
 // The traces equal explicit spinors (Clebsch-Gordan sums for the 3/2) and the helicity amplitudes of app. A of 2105.09330.
-double lambda_c_star_matrix_element(int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
-    if (!is_excited_lambda_c(std::abs(id_to))) {
-        warn("lambda_c_star_matrix_element: no Lambda_c* with id", id_to);
-        return 0.;
-    }
+// The hadronic tensor H^{mu nu} of Lambda_b(p) -> Lambda_c*(p_c), summed over the spins; the last one is kept, since the
+// width integral and the polarisation vary only the lepton momenta.
+std::array<std::array<Complex, 4>, 4> const& lambda_c_star_hadronic_tensor(int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c) {
+    thread_local int last_id = 0;
+    thread_local Pythia8::Vec4 last_p, last_p_c;
+    thread_local std::array<std::array<Complex, 4>, 4> hadronic;
+    auto same = [](Pythia8::Vec4 const& a, Pythia8::Vec4 const& b) { return a.e() == b.e() && a.px() == b.px() && a.py() == b.py() && a.pz() == b.pz(); };
+    if (id_to == last_id && same(p, last_p) && same(p_c, last_p_c)) return hadronic;
+    last_id = id_to;
+    last_p = p;
+    last_p_c = p_c;
     double m_b = p.mCalc(), m_c = p_c.mCalc();
     auto v = p / m_b, v_c = p_c / m_c;
     auto f = lambda_c_star_form_factors(id_to, v * v_c);
     auto baryon_b = slash(p) + Complex(m_b) * one;
-    std::array<std::array<Complex, 4>, 4> hadronic;
     if (std::abs(id_to) == pdg::Lambda_c_2595) {
         std::array<Matrix, 4> left, right;
         auto baryon_c = slash(p_c) + Complex(m_c) * one;
@@ -379,6 +386,17 @@ double lambda_c_star_matrix_element(int id_to, Pythia8::Vec4 const& p, Pythia8::
             hadronic[mu][nu] = sum;
         }
     }
+    return hadronic;
+}
+
+}
+
+double lambda_c_star_matrix_element(int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
+    if (!is_excited_lambda_c(std::abs(id_to))) {
+        warn("lambda_c_star_matrix_element: no Lambda_c* with id", id_to);
+        return 0.;
+    }
+    auto const& hadronic = lambda_c_star_hadronic_tensor(id_to, p, p_c);
     auto leptonic = lepton_trace(k_l, k_N);
     Complex sum = 0.;
     for (int mu = 0; mu < 4; ++mu) for (int nu = 0; nu < 4; ++nu) sum += hadronic[mu][nu] * leptonic[mu][nu];
@@ -421,11 +439,12 @@ BaryonResonance::BaryonResonance(Pythia8::Pythia& pythia, Coupling const& neutri
 
 void BaryonResonance::add_channels() {
     using namespace pdg;
-    // b baryons: Lambda_b -> Lambda_c, p (b -> c, u), Xi_b -> Xi_c with the Lambda_b -> Lambda_c form factors (flavour SU(3))
+    // b baryons: Lambda_b -> Lambda_c, p (b -> c, u), Lambda_c(2595), Lambda_c(2625); Xi_b -> Xi_c with the Lambda_b ->
+    // Lambda_c form factors (flavour SU(3))
     int charmed = idRes == Lambda_b ? Lambda_c : idRes == Xi_b_minus ? Xi_c_0 : idRes == Xi_b_0 ? Xi_c_plus : 0;
     if (charmed) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : charged_leptons()) {
         particlePtr->addChannel(1, 0., 0, neutrino, lepton, charmed);
-        if (idRes == Lambda_b) particlePtr->addChannel(1, 0., 0, neutrino, lepton, proton);
+        if (idRes == Lambda_b) for (int baryon : {proton, Lambda_c_2595, Lambda_c_2625}) particlePtr->addChannel(1, 0., 0, neutrino, lepton, baryon);
     }
     if (idRes == Lambda_c) for (auto neutrino : heavy_neutral_leptons()) for (auto lepton : {electron, muon})
         particlePtr->addChannel(1, 0., 0, neutrino, -lepton, Lambda);
@@ -439,6 +458,7 @@ double BaryonResonance::hnl_width(Pythia8::DecayChannel const& channel) {
     using namespace pdg;
     return sqr(coupSMPtr->GF()) * coupling * (idRes == Lambda_c ? coupSMPtr->V2CKMid(charm, strange) * lambda_c_width(m_from, m_to, m_l, m_N)
                                               : baryon == proton ? coupSMPtr->V2CKMid(up, bottom) * lambda_b_proton_width(m_from, m_to, m_l, m_N)
+                                              : is_excited_lambda_c(baryon) ? coupSMPtr->V2CKMid(charm, bottom) * lambda_c_star_width(baryon, m_from, m_to, m_l, m_N)
                                               : coupSMPtr->V2CKMid(charm, bottom) * lambda_b_width(m_from, m_to, m_l, m_N));
 }
 
