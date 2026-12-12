@@ -34,9 +34,10 @@ struct MesonDecays : public Pythia8::DecayHandler {
     // polarisation four-vector (in the frame of the event) of the HNL or of the tau in line `line`, from its production as
     // it is in the event: mother and the other daughters of the mother. HNL: if the production is not one of ours
     // (particle gun, W, ...), the helicity pol() of the HNL if it is set (|pol| <= 1), otherwise zero; a tau decaying into
-    // it enters with its own polarisation. Tau: from P -> tau nu, from the hadron -> h tau nu whose form factors
-    // matrix_element() knows, whatever the mother is, and from W -> tau nu (helicity -1 for tau-); zero otherwise. tau -> N X uses the polarisation of the tau both for
-    // its decay and for the HNL.
+    // it enters with its own polarisation. Tau: from P -> tau nu and from the hadron -> h tau nu whose form factors
+    // matrix_element() knows, whatever the mother is; from b hadron -> h tau nu without them with Pythia's free-quark matrix
+    // element (meMode 22); from W -> tau nu (helicity -1 for tau-); zero otherwise. tau -> N X uses the polarisation of the
+    // tau both for its decay and for the HNL.
     Pythia8::Vec4 polarisation(Pythia8::Event const& event, int line);
     // lepton number with which the HNL in line `line` is created: +1 like a neutrino (B0 -> D- mu+ N), -1 like an
     // antineutrino (anti-B0 -> D+ mu- N); 0 if its mother is not one of ours

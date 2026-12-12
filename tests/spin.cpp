@@ -83,7 +83,7 @@ struct Chain {
             channel.onMode(products(channel) == production ? 1 : 0);
             if (channel.onMode() == 1 && channel.bRatio() > 0.) ++open;
         });
-        REQUIRE(open == 1);
+        REQUIRE(open >= 1); // Pythia lists some partonic channels twice (Xi_b, Omega_b -> nubar tau c qq)
         pythia.particleData.mayDecay(hnl_id, hnl_decays);
         if (!decays_.empty()) hnl::for_each(*pythia.particleData.particleDataEntryPtr(hnl_id), [&](Pythia8::DecayChannel& channel) {
             channel.onMode(0);
@@ -678,6 +678,77 @@ TEST_CASE("a tau from semileptonic b-hadron decays has the polarisation of the f
         INFO("<h_tau> " << h.mean() << " +- " << h.error());
         CHECK_THAT(h.mean(), WithinAbs(h_expected, 5. * h.error() + 5e-4));
     }
+}
+
+TEST_CASE("a tau from b-hadron decays without form factors has the polarisation of Pythia's free-quark matrix element", "[spin]") {
+    // B+ -> f_2 tau+ nu, anti-B0 -> a_1+ tau- nubar, B_c -> psi(2S) tau+ nu and the partonic Omega_b -> nubar tau- c (ss)_1,
+    // which Pythia turns into an Omega_c(*): Pythia generates them with meMode 22, the weight W = (p k_1)(k_2 k_3) of the
+    // products in the order of the channel (the neutrino first). Per event, the polarisation P of the tau is that of W with
+    // k_tau -> k_tau - L m_tau s: W(s) / W(0) = 1 - P.s for s along the axes of the tau frame; the HNL of tau -> N pi
+    // follows it (<n.P - L alpha |P|^2 / 3> = 0), and the tau of b -> c tau- nubar is left-handed in the parent frame.
+    struct Case {
+        int parent;
+        std::multiset<int> production;
+    };
+    std::vector<Case> cases{{B_plus, {nu_tau, -tau, 225}}, {-B_0, {nu_tau, -tau, -a_1_plus}}, {B_c, {nu_tau, -tau, 100443}}, {Omega_b, {-nu_tau, tau, charm, 3303}}};
+    double m_N = 1.;
+    for (auto const& [parent, production] : cases) {
+        INFO("parent " << parent);
+        Chain chain(parent, production, m_N, true, {}, false, 29, {hnl_id, -pi_plus});
+        auto& event = chain.pythia.event;
+        double alpha = tau_analysing_power(false, chain.pythia.particleData.m0(tau), m_N, chain.pythia.particleData.m0(pi_plus));
+        Mean closure, h;
+        int L = 0;
+        for (int iev = 0; iev < 4000; ++iev) {
+            int line = chain.next();
+            REQUIRE(line > 0);
+            int tau_line = event[line].mother1();
+            auto const& tau_particle = event[tau_line];
+            auto const& mother = event[tau_particle.mother1()];
+            auto daughters = mother.daughterList();
+            REQUIRE(daughters.size() == 3);
+            L = hnl::lepton_number(tau_particle.id());
+            auto s = chain.decays->polarisation(event, tau_line);
+            REQUIRE(s.pAbs2() > 0.);
+            CHECK_THAT(s * tau_particle.p(), WithinAbs(0., 1e-9 * tau_particle.e()));
+            auto weight = [&](Pythia8::Vec4 const& k_tau) { // Pythia's meMode-22 weight with the tau momentum k_tau
+                std::array<Pythia8::Vec4, 3> k;
+                for (int i = 0; i < 3; ++i) k[i] = daughters[i] == tau_line ? k_tau : event[daughters[i]].p();
+                return (mother.p() * k[0]) * (k[1] * k[2]);
+            };
+            for (auto e : {Pythia8::Vec4(1., 0., 0., 0.), Pythia8::Vec4(0., 1., 0., 0.), Pythia8::Vec4(0., 0., 1., 0.)}) {
+                e.bst(tau_particle.p(), tau_particle.m());
+                double m_tau = tau_particle.m(), plus = weight(tau_particle.p() - L * m_tau * e), minus = weight(tau_particle.p() + L * m_tau * e);
+                CHECK_THAT((plus - minus) / (plus + minus), WithinAbs(- (s * e), 1e-9));
+            }
+            h.add(helicity(event, tau_line, s));
+            auto P = in_hnl_frame(event, tau_line, s).first;
+            auto n = in_hnl_frame(event, line, event[line].p()).second;
+            closure.add(scalar(n, P) - L * alpha * scalar(P, P) / 3.);
+        }
+        INFO("<h_tau> " << h.mean() << " +- " << h.error() << ", <n.P - L alpha P^2 / 3> " << closure.mean() << " +- " << closure.error());
+        CHECK(L * h.mean() < 0.);
+        CHECK_THAT(closure.mean(), WithinAbs(0., 5. * closure.error()));
+    }
+}
+
+TEST_CASE("taus of Upsilon -> tau tau and of B -> tau nu gamma stay unpolarised", "[spin]") {
+    // (B -> K(*) tau tau, meMode 11, Pythia 8.318 cannot generate: no workable decay channel)
+    Chain chain(Upsilon, {tau, -tau}, 1., true, {}, false, 31, {hnl_id, -pi_plus});
+    auto& event = chain.pythia.event;
+    for (int iev = 0; iev < 200; ++iev) {
+        REQUIRE(chain.next() > 0);
+        for (int line = 0; line < event.size(); ++line) if (event[line].idAbs() == tau) CHECK(chain.decays->polarisation(event, line).pAbs2() == 0.);
+    }
+    // a photon next to the tau and its neutrino (QED radiation of an external decayer) is not the hadron of b -> c tau nu
+    double m_B = chain.pythia.particleData.m0(B_plus), m_tau = chain.pythia.particleData.m0(tau);
+    Pythia8::Vec4 k_tau(0., 0., 1.5, std::sqrt(2.25 + m_tau * m_tau)), k_gamma(0.4, 0., -0.3, 0.5), k_nu = Pythia8::Vec4(0., 0., 0., m_B) - k_tau - k_gamma;
+    event.reset();
+    event.append(B_plus, -91, 0, 0, 2, 4, 0, 0, Pythia8::Vec4(0., 0., 0., m_B), m_B);
+    event.append(-tau, 1, 1, 0, 0, 0, 0, 0, k_tau, m_tau);
+    event.append(nu_tau, 1, 1, 0, 0, 0, 0, 0, k_nu, 0.);
+    event.append(22, 1, 1, 0, 0, 0, 0, 0, k_gamma, 0.);
+    CHECK(chain.decays->polarisation(event, 2).pAbs2() == 0.);
 }
 
 TEST_CASE("tau -> N K, N rho, N K*, N mu nubar and nu_tau mu N follow the spin of the tau", "[spin]") {

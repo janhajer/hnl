@@ -176,4 +176,10 @@ inline bool is_excited_lambda_c(int id) {
     return id == pdg::Lambda_c_2595 || id == pdg::Lambda_c_2625;
 }
 
+// hadrons with a b quark: one of the quark digits of the PDG number is 5
+inline bool is_bottom_hadron(int id) {
+    id = std::abs(id) % 10000;
+    return id > 100 && (id / 1000 == 5 || id / 100 % 10 == 5 || id / 10 % 10 == 5);
+}
+
 }

@@ -266,11 +266,16 @@ int MesonDecays::production_lepton_number(Pythia8::Event const& event, int line)
 //   helicity pol() it is given, if set. In tau -> N X the tau enters with its own polarisation: k_tau -> k_tau - L m_tau
 //   s_tau in its line.
 // - tau, whatever its mother (the kinematics are those of Pythia's SM decay): k_tau in place of k_l and the neutrino (or
-//   HNL) in place of k_N, in P -> l N and, if matrix_element() knows the transition, in hadron -> h l N. Unpolarised from
-//   W -> tau nu: helicity -1 for tau-, +1 for tau+ in the rest frame of the W, whatever the polarisation of the W (V-A
-//   with a massless neutrino; corrections of order m_tau^2 / m_W^2), also after QED radiation of the tau (the W is the
-//   mother of its top copy). Unpolarised from anything else (Z, Upsilon -> tau tau, partonic decays, transitions without
-//   form factors) and without hnl_spin.
+//   HNL) in place of k_N, in P -> l N and, if matrix_element() knows the transition, in hadron -> h l N. A b hadron -> h tau
+//   nu without form factors here (B -> a_1, f_2, ...; B_c -> psi(2S); the partonic Omega_b -> nubar tau c (ss), which Pythia
+//   turns into an Omega_c(*), while the partonic Xi_b gives a Xi_c, with form factors) has the polarisation of the matrix
+//   element with which Pythia generates it (meMode 22, the free-quark (P k_nu)(p_h k_tau) of b -> c tau nu with the hadron
+//   as the c quark), so that polarisation and kinematics agree. An approximation: for the spin-0 hadrons (a_0, f_0, eta_c(2S);
+//   3e-4 of the b-hadron taus) the longitudinal polarisation in the tau nu frame is positive, as in B -> D tau nu, against
+//   about -0.25 from the free quark. W -> tau nu: helicity -1 for tau-, +1 for tau+ in the rest frame of the W, whatever the
+//   polarisation of the W (V-A with a massless neutrino; corrections of order m_tau^2 / m_W^2), also after QED radiation of
+//   the tau (the W is the mother of its top copy). Unpolarised from anything else (Z, Upsilon -> tau tau, B -> K tau tau, a
+//   photon in place of the hadron) and without hnl_spin.
 Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
     auto const& particle = event[line]; // the HNL or the tau
     bool tau = particle.idAbs() == pdg::tau;
@@ -329,6 +334,7 @@ Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
             J = gradient([&](Pythia8::Vec4 const& v) { return lepton_tensor(P, k_nu, v); });
         else if (others == 2 && id_nu != 0 && id_h != 0 && has_matrix_element(parent.id(), id_h)) // hadron -> h tau nu
             J = gradient([&](Pythia8::Vec4 const& v) { return matrix_element(parent.id(), id_h, P, p_h, v, k_nu); });
+        else if (others == 2 && id_nu != 0 && std::abs(id_h) > 100 && is_bottom_hadron(parent.id())) J = (P * k_nu) * p_h; // free quark
         else return given();
     } else if (parent.idAbs() == pdg::tau) { // tau -> N X: tau_matrix_element() of the polarised tau over the slot of the HNL
         auto k_tau = P - lepton_number(parent.id()) * m * at_rest(polarisation(event, particle.mother1()));
