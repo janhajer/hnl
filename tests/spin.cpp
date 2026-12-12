@@ -29,6 +29,7 @@
 #include "MesonDecays.hh"
 #include "PhysicsInputs.hh"
 #include "ResonanceWidths.hh"
+#include "TauResonance.hh"
 #include "id.hh"
 #include "parents.hh"
 #include "pythia.hh"
@@ -745,6 +746,176 @@ TEST_CASE("a tau without a known production decays isotropically into the HNL", 
         cos.add(cosine(k, chain.pythia.event[1].p()));
     }
     CHECK_THAT(cos.mean(), WithinAbs(0., 5. * cos.error()));
+}
+
+TEST_CASE("the widths of tau -> N rho and N K* integrate the vector current from the two-meson threshold", "[spin]") {
+    // Against the Dalitz integral of the current (dalitz() with the tau decaying and the HNL in the place of the lepton: the
+    // spin-summed trace is symmetric in the two fermions), normalised at m_N = 0, where the width is the narrow one of
+    // 1805.08567 with g_V from tau -> nu V; open from m_N + m_1 + m_2 (1.50 GeV for pi pi0, 1.148 / 1.140 GeV for K+ pi0 / K0
+    // pi+), beyond m_tau - m_V (1.00 / 0.89 GeV) where the narrow width closes
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_physics_inputs(pythia);
+    hnl::set_pythia_quiet(pythia);
+    pythia.readString("Print:quiet = on");
+    pythia.readString("ProcessLevel:all = off");
+    REQUIRE(pythia.init());
+    auto& data = pythia.particleData;
+    double m_tau = data.m0(tau);
+    struct Case {
+        int V;
+        std::vector<std::array<int, 2>> pairs;
+    };
+    for (auto const& c : std::vector<Case>{{rho_plus, {{pi_plus, pi_0}}}, {K_star_plus, {{K_0, pi_plus}, {K_plus, pi_0}}}}) {
+        double low = 10.;
+        auto integral = [&](double m_N) {
+            double result = 0.;
+            for (auto [a, b] : c.pairs) {
+                double ratio = 0.;
+                hnl::for_each(*data.particleDataEntryPtr(c.V), [&](Pythia8::DecayChannel const& channel) {
+                    if (products(channel) == std::multiset<int>{a, b}) ratio = channel.bRatio();
+                });
+                REQUIRE(ratio > 0.);
+                low = std::min(low, data.m0(a) + data.m0(b));
+                result += ratio * dalitz(data, c.V, m_tau, m_N, data.m0(a), data.m0(b));
+            }
+            return result;
+        };
+        double x = std::pow(data.m0(c.V) / m_tau, 2), at_zero = hnl::tau_meson_width(data, 0., c.V), integral_zero = integral(0.);
+        double narrow = std::pow(hnl::decay_constant(c.V) / data.m0(c.V), 2) * std::pow(m_tau, 3) / (16. * M_PI) * std::pow(1. - x, 2) * (1. + 2. * x);
+        CHECK_THAT(at_zero / narrow, WithinAbs(1., 1e-12));
+        for (double m_N : {0.1, 0.3, 0.5, 0.7, 0.85, 0.9, 1., 1.1, 1.145, 1.2, 1.3, 1.4, 1.5, 1.6}) {
+            double width = hnl::tau_meson_width(data, m_N, c.V), expected = integral(m_N);
+            INFO("tau -> N " << c.V << " at m_N = " << m_N << ": " << width << ", Dalitz " << expected);
+            CHECK((width > 0.) == (m_N < m_tau - low));
+            if (expected == 0.) {
+                CHECK(width == 0.);
+                continue;
+            }
+            CHECK_THAT(width / at_zero / (expected / integral_zero), WithinAbs(1., 1e-6));
+        }
+    }
+    // a massless HNL: Gamma(tau -> nu pi pi0) / Gamma(tau -> nu pi) of PDG 2025, 25.49 / 10.82 %
+    double ratio = hnl::tau_meson_width(data, 0., rho_plus) / hnl::tau_meson_width(data, 0., pi_plus);
+    CHECK_THAT(ratio / (0.2549 / 0.1082), WithinAbs(1., 0.005));
+}
+
+TEST_CASE("tau -> N rho and N K* decay into the pair of the vector current with the spin of the tau, and the HNL has its polarisation", "[spin]") {
+    // D_s+ -> tau+ nu and D_s- -> tau- nubar (tau polarisation P = L_tau t, t the tau direction), tau -> N (V -> P_1 P_2) with the
+    // rho+ or K*+ decaying. In the tau frame |M|^2 = |F(s)|^2 T(h, k_tau - L m_tau s, k_N), h = (p_1 - p_2)_T, T(h, a, b) = 2 (a h)
+    // (b h) - h^2 (a b). Checked: every tau decays here (status 93, also beyond m_tau - m_V where the narrow width is closed),
+    // m(V) = m(P_1 P_2) <= m_tau - m_N, four-momentum; <m(P P)> and <cos^2 theta*> (P_1 in the V frame against the V
+    // direction) over the density of s, sum BR |F|^2 p*^3 / sqrt(s) p_N (a + b / 3), a = k_tau k_N, b = lambda(m_tau^2, m_N^2, s)
+    // / 2 s, with cos^2 distributed as a + b cos^2 at each s; per event, with M(P) = A + P.W (A = T(h, k_tau, k_N), W = L m_tau
+    // [2 (k_N h) h - h^2 k_N]), the directions x of (k_N h) h, of the HNL and of P_1 against the spin, <x.P - (x.W) |P|^2 / 3 A> =
+    // 0 (<x.P> itself is up to 0.27, 0.13 and 0.015);
+    // the polarisation of the HNL, P_N = L (m_N J / J.k_N - k_N / m_N) with J = 2 (k' h) h - h^2 k', k' = k_tau - L m_tau s,
+    // and the muon of N -> mu pi along it
+    struct Case {
+        int parent, V;
+        double m_N;
+        int events;
+        bool mu_pi;
+    };
+    for (auto const& c : std::vector<Case>{{D_s, rho_plus, 0.5, 20000, false}, {-D_s, rho_plus, 1., 20000, true}, {D_s, K_star_plus, 1., 20000, false},
+                                           {-D_s, K_star_plus, 0.5, 20000, false}, {D_s, rho_plus, 1.45, 2000, false}}) {
+        INFO("parent " << c.parent << ", tau -> N " << c.V << ", m_N = " << c.m_N);
+        std::vector<std::multiset<int>> hnl_decays;
+        if (c.mu_pi) hnl_decays = {{muon, pi_plus}, {-muon, -pi_plus}};
+        Chain chain(c.parent, {-tau, nu_tau}, c.m_N, true, hnl_decays, c.mu_pi, 29, {hnl_id, -c.V});
+        auto& data = chain.pythia.particleData;
+        data.mayDecay(rho_plus, true);
+        auto& event = chain.pythia.event;
+        double m_tau = data.m0(tau), m_N = c.m_N;
+        // expectations over s
+        std::vector<std::array<double, 3>> pairs; // m_1, m_2, BR
+        hnl::for_each(*data.particleDataEntryPtr(c.V), [&](Pythia8::DecayChannel const& channel) {
+            if (channel.multiplicity() == 2 && data.spinType(channel.product(0)) == 1 && data.spinType(channel.product(1)) == 1)
+                pairs.push_back({data.m0(channel.product(0)), data.m0(channel.product(1)), channel.bRatio()});
+        });
+        auto momentum = [](double m, double m_a, double m_b) { return std::sqrt(std::max(0., kallen(m * m, m_a * m_a, m_b * m_b))) / (2. * m); };
+        auto expectation = [&](std::function<double(double, double, double)> const& f) { // int ds rho(s) f(s, a, b)
+            double m_V = data.m0(c.V), Gamma = data.mWidth(c.V), low = 10.;
+            for (auto const& pair : pairs) low = std::min(low, pair[0] + pair[1]);
+            auto integrand = [&](double u) {
+                double s = m_V * m_V + m_V * Gamma * std::tan(u), rho = 0.;
+                for (auto const& pair : pairs)
+                    rho += pair[2] * std::norm(hnl::vector_form_factor(data, c.V, s, pair[0], pair[1])) * std::pow(momentum(std::sqrt(s), pair[0], pair[1]), 3) / std::sqrt(s);
+                double a = (m_tau * m_tau + m_N * m_N - s) / 2., b = kallen(m_tau * m_tau, m_N * m_N, s) / (2. * s);
+                return rho * momentum(m_tau, m_N, std::sqrt(s)) * f(s, a, b) * m_V * Gamma / std::pow(std::cos(u), 2);
+            };
+            auto u = [&](double s) { return std::atan((s - m_V * m_V) / (m_V * Gamma)); };
+            return boost::math::quadrature::gauss_kronrod<double, 61>::integrate(integrand, u(low * low), u(std::pow(m_tau - m_N, 2)), 15, 1e-11);
+        };
+        double norm = expectation([](double, double a, double b) { return a + b / 3.; });
+        double m_expected = expectation([](double s, double a, double b) { return std::sqrt(s) * (a + b / 3.); }) / norm;
+        double cos2_expected = expectation([](double, double a, double b) { return a / 3. + b / 5.; }) / norm;
+        Mean m_PP, cos2, close_h, close_N, close_1, mu_closure;
+        double alpha_mu = analysing_power(m_N, data.m0(muon), data.m0(pi_plus)), deviation = 0.;
+        for (int iev = 0; iev < c.events; ++iev) {
+            int line = chain.next();
+            REQUIRE(line > 0);
+            int tau_line = event[line].mother1();
+            auto const& tau_particle = event[tau_line];
+            REQUIRE(tau_particle.idAbs() == tau);
+            int L = hnl::lepton_number(tau_particle.id()), V_line = 0;
+            Pythia8::Vec4 sum;
+            for (int daughter : tau_particle.daughterList()) {
+                CHECK(event[daughter].statusAbs() == 93);
+                sum += event[daughter].p();
+                if (daughter != line) V_line = daughter;
+            }
+            CHECK_THAT((sum - tau_particle.p()).pAbs() + std::abs(sum.e() - tau_particle.e()), WithinAbs(0., 1e-9 * tau_particle.e()));
+            auto pair = event[V_line].daughterList();
+            REQUIRE(pair.size() == 2);
+            if (event[pair[0]].idAbs() == 22 || event[pair[1]].idAbs() == 22) continue; // V -> P gamma, 1e-3
+            CHECK(event[pair[0]].statusAbs() == 93);
+            auto in_tau = [&](Pythia8::Vec4 v) {
+                v.bstback(tau_particle.p(), tau_particle.m());
+                return v;
+            };
+            auto p_1 = in_tau(event[pair[0]].p()), p_2 = in_tau(event[pair[1]].p()), k_N = in_tau(event[line].p()), q = p_1 + p_2;
+            double s = q.m2Calc();
+            CHECK_THAT(std::sqrt(s), WithinAbs(event[V_line].m(), 1e-9));
+            CHECK(std::sqrt(s) < m_tau - m_N);
+            m_PP.add(std::sqrt(s));
+            auto p_1_V = p_1;
+            p_1_V.bstback(q, std::sqrt(s));
+            cos2.add(std::pow(cosine(p_1_V, q), 2));
+            auto t = tau_particle.p() / tau_particle.pAbs(); // D_s at rest
+            Pythia8::Vec4 P(L * t.px(), L * t.py(), L * t.pz(), 0.), k_tau(0., 0., 0., m_tau);
+            auto h = p_1 - p_2 - (p_1.m2Calc() - p_2.m2Calc()) / s * q;
+            double A = 2. * (k_tau * h) * (k_N * h) - (h * h) * (k_tau * k_N);
+            auto W = L * m_tau * (2. * (k_N * h) * h - (h * h) * k_N);
+            auto closure = [&](Pythia8::Vec4 const& x) { return cosine(x, P) - scalar(x, W) / x.pAbs() / (3. * A); };
+            close_h.add(closure((k_N * h) * h));
+            close_N.add(closure(k_N));
+            close_1.add(closure(p_1));
+            auto k_prime = k_tau - L * m_tau * P;
+            auto J = 2. * (k_prime * h) * h - (h * h) * k_prime;
+            auto s_N = L * (m_N / (J * k_N) * J - k_N / m_N);
+            auto s_N_code = in_tau(chain.decays->polarisation(event, line));
+            for (int i = 0; i < 4; ++i) deviation = std::max(deviation, std::abs(s_N[i] - s_N_code[i]));
+            if (c.mu_pi) for (int daughter : event[line].daughterList()) if (event[daughter].idAbs() == muon) {
+                auto k_mu = in_tau(event[daughter].p()), s_rest = s_N;
+                k_mu.bstback(k_N, m_N);
+                s_rest.bstback(k_N, m_N);
+                int L_D = event[daughter].id() > 0 ? 1 : -1;
+                mu_closure.add(cosine(k_mu, s_rest) * s_rest.pAbs() - L_D * alpha_mu * scalar(s_rest, s_rest) / 3.);
+            }
+        }
+        INFO("<m(P P)> " << m_PP.mean() << " +- " << m_PP.error() << " expected " << m_expected << ", <cos^2> " << cos2.mean() << " +- " << cos2.error() << " expected " << cos2_expected);
+        INFO("closures h " << close_h.mean() << " +- " << close_h.error() << ", N " << close_N.mean() << " +- " << close_N.error() << ", P_1 " << close_1.mean() << " +- " << close_1.error());
+        CHECK(m_PP.n > 0.99 * c.events);
+        CHECK_THAT(m_PP.mean(), WithinAbs(m_expected, 5. * m_PP.error()));
+        CHECK_THAT(cos2.mean(), WithinAbs(cos2_expected, 5. * cos2.error()));
+        for (auto const* mean : {&close_h, &close_N, &close_1}) CHECK_THAT(mean->mean(), WithinAbs(0., 5. * mean->error()));
+        CHECK(deviation < 1e-9);
+        if (c.mu_pi) {
+            INFO("muon closure " << mu_closure.mean() << " +- " << mu_closure.error());
+            CHECK(mu_closure.n == m_PP.n);
+            CHECK_THAT(mu_closure.mean(), WithinAbs(0., 5. * mu_closure.error()));
+        }
+    }
 }
 
 TEST_CASE("the matrix element of N -> l l' nu, nu l l and 3 nu integrates to the widths of NeutrinoResonance", "[spin]") {
