@@ -104,9 +104,13 @@ bool MesonDecays::chainDecay(std::vector<int>& ids, std::vector<int>& mothers, s
     Products products;
     auto kind = neutrino_channel(channel);
     bool quarks = kind == NeutrinoChannel::charged_quarks || kind == NeutrinoChannel::neutral_quarks;
+    // Quarks above quark_pair_threshold() fail to fragment only if the shower takes the string below the lightest two
+    // hadrons (a photon, g -> q qbar); they are generated again. Left to Pythia, a pair it cannot fragment makes it decay the HNL again, into a
+    // channel picked anew, so that the channel would lose events.
     bool success = false;
-    for (int tries = 0; tries < 10 && !success; ++tries) success = neutrino_decays.decay(id, channel, masses[0], s, products) && (!quarks || hadronise(products, masses[0]));
+    for (int tries = 0; tries < (quarks ? 100 : 10) && !success; ++tries) success = neutrino_decays.decay(id, channel, masses[0], s, products) && (!quarks || hadronise(products, masses[0]));
     if (!success) { // Pythia decays this channel, without the spin
+        if (quarks) warn("MesonDecays: the quarks of", products.ids, "at m_N =", masses[0], "do not fragment; left to Pythia");
         switch_off([&](Pythia8::DecayChannel const& other) { return &other != &channel; });
         leave_to_pythia = true;
         return false;
@@ -125,7 +129,9 @@ bool MesonDecays::chainDecay(std::vector<int>& ids, std::vector<int>& mothers, s
 // N -> l q qbar' or nu q qbar: the quarks shower and fragment in a second Pythia with the settings of this one, as Pythia
 // would do them in the decay (ParticleDecays:FSRinDecays). An external decay cannot give the quarks colours (and Pythia's
 // check of the event rejects quarks or strings without them), so the hadrons, undecayed, replace the quarks as products
-// of the HNL.
+// of the HNL. The pair has at least the mass of two hadrons (NeutrinoDecays::three_body()); there is no other hadron to
+// take the recoil of a lighter system, which the mini-string fragmentation would turn into a single meson. The second
+// Pythia gets the hadron masses and widths of this one, with which that mass is computed.
 bool MesonDecays::hadronise(Products& products, double m_N) {
     if (!hadroniser) {
         hadroniser = std::make_unique<Pythia8::Pythia>(xml_dir(), false);
@@ -136,6 +142,12 @@ bool MesonDecays::hadronise(Products& products, double m_N) {
             for (auto const& [key, mode] : settings->getModeMap(lower)) if (key.rfind(lower, 0) == 0) hadroniser->settings.mode(key, mode.valNow);
             for (auto const& [key, parm] : settings->getParmMap(lower)) if (key.rfind(lower, 0) == 0) hadroniser->settings.parm(key, parm.valNow);
             for (auto const& [key, word] : settings->getWordMap(lower)) if (key.rfind(lower, 0) == 0) hadroniser->settings.word(key, word.valNow);
+        }
+        for (auto const& [id, entry] : *particle_data) if (entry->isHadron()) if (auto copy = hadroniser->particleData.findParticle(id)) {
+            copy->setM0(entry->m0());
+            copy->setMWidth(entry->mWidth());
+            copy->setMMin(entry->mMin());
+            copy->setMMax(entry->mMax());
         }
         hadroniser->readString("ProcessLevel:all = off");
         hadroniser->readString("HadronLevel:Decay = off"); // the hadrons decay in this Pythia

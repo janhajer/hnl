@@ -89,6 +89,27 @@ enum class NeutrinoChannel { lepton_pseudoscalar, lepton_vector, neutrino_pseudo
 
 NeutrinoChannel neutrino_channel(Pythia8::DecayChannel const& channel);
 
+// Lightest hadronic mass [GeV] of the states that the one-meson channels of the current of a quark q and an antiquark
+// qbar' (signs do not matter; neutral current for q = q') do not cover; the remainder of the inclusive width over these
+// channels (NeutrinoResonance) is open above it. Light currents: tau spectral functions are saturated by pi, pi pi and
+// 3 pi below about 1 GeV, s sbar by the phi below about 1.5 GeV; currents with a c or b quark: the open-flavour
+// thresholds D pi, D K, D Dbar, B pi, B_c pi, B Bbar.
+double remainder_threshold(int quark, int antiquark);
+
+// Mass of the lightest two mesons with the flavours of q and qbar' (signs do not matter), as Pythia's mini-string
+// fragmentation forms them: the lightest q qbar' meson and a pi0, or the lightest q fbar and f qbar' mesons with
+// f = u, d, s (lightest as in StringFlav::combineToLightest(): pi0 for u ubar and d dbar, eta for s sbar). Below it a
+// q qbar' system can only be a single meson, and the fragmentation fails unless another hadron takes the recoil:
+// c dbar 2.004 GeV (D0 pi+), c sbar 2.103 GeV (D_s pi0, isospin violating), c cbar 3.116 GeV (eta_c pi0).
+double two_hadron_threshold(Pythia8::ParticleData& particle_data, int quark, int antiquark);
+
+// Lowest mass of the q qbar' pair of a quark channel (the remainder of its current): two_hadron_threshold(), and for
+// currents with a c or b quark also remainder_threshold(), where the remainder starts (D pi 2.01, D K 2.36, D Dbar 3.74,
+// B pi 5.42 GeV); below it these currents are the one-meson channels (D, D*, D_s, D_s*, eta_c, J/psi, B). For the light
+// currents remainder_threshold() only decides where the remainder opens: their multi-hadron states (K Kbar, 4 pi, ...)
+// start below it, and the pair keeps the constituent masses as lower end.
+double quark_pair_threshold(Pythia8::ParticleData& particle_data, int quark, int antiquark);
+
 // Decay products as Pythia's DecayHandler::chainDecay() takes them, without the decaying particle: ids, masses, momenta
 // and the mother of each, 0 for the decaying particle and k for the k-th product (counted from 1), so that a product can
 // decay in turn (e.g. N -> l rho, rho -> pi pi with the correlations of the whole chain)
@@ -128,7 +149,9 @@ std::vector<Pythia8::Vec4> currents(Pythia8::ParticleData& particle_data, Produc
 // undecayed with their polarisations summed; decay_vector() decays them later, when Pythia passes them to MesonDecays,
 // with the correlation to the HNL and its spin.
 // Quarks: l- U Dbar as l- nu_l' l'+ and nu q qbar as nu l l through the Z alone, with the chiral couplings of the quark;
-// MesonDecays fragments them.
+// MesonDecays fragments them. These channels are the remainders of NeutrinoResonance, the inclusive widths minus the
+// one-meson channels, so their quark pair is a system of at least two hadrons: its mass is generated from
+// quark_pair_threshold() on (Pythia's constituent masses otherwise), with the matrix element above it.
 //
 // The three-lepton channels are the four-fermion interactions of the HNL below the W and Z masses. N -> nu_alpha f fbar
 // (f = l_beta, nu_beta) is the Z exchange and, for f = l_alpha, the W exchange, Fierz rearranged (coefficient +1 for
@@ -188,7 +211,7 @@ private:
     void vector_current(double m_N, double s, Products& products);
     // products l V P_1 P_2 with two pseudoscalars from the V
     bool pseudoscalars(Products const& products) const;
-    // three leptons or a lepton and two quarks with the spin-summed matrix_element()
+    // three leptons or a lepton and two quarks with the spin-summed matrix_element(); the quarks above quark_pair_threshold()
     bool three_body(NeutrinoChannel channel, double m_N, Products& products);
     // C_L and C_R of the three leptons or of nu q qbar (products in the order of the channel)
     std::pair<double, double> chiral_couplings(NeutrinoChannel channel, std::vector<int> const& ids) const;

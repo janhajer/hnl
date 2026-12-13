@@ -342,7 +342,7 @@ bool NeutrinoResonance::initBSM() {
 //   as two pseudoscalars through the vector current (app. B.3), open from the threshold of the pair;
 // - for each quark current, the remainder of the inclusive width (quarks times 1 + Delta_QCD) over the one-meson
 //   widths of that current, if positive and if the hadronic system can be heavier than the lightest states the
-//   mesons above do not cover. The q qbar' pair is colour connected and fragments in Pythia's hadron level: meMode 94
+//   mesons above do not cover (remainder_threshold() of NeutrinoDecays.hh). The q qbar' pair is colour connected and fragments in Pythia's hadron level: meMode 94
 //   (V-A, products in the order dbar u l-) for the charged current, 93 for the neutral one.
 // At m_tau this reproduces tau decays: pi, rho and a_1 give 89% of the non-strange hadronic width, the remainder the rest.
 
@@ -396,24 +396,6 @@ std::vector<std::pair<int, int>> charged_currents() {
 std::vector<int> neutral_currents() {
     using namespace pdg;
     return {down, up, strange, charm, bottom};
-}
-
-// Lightest hadronic mass [GeV] of the states that the mesons of a current do not cover. Light currents: tau spectral
-// functions are saturated by pi, pi pi and 3 pi below about 1 GeV; s sbar by the phi below about 1.5 GeV; heavy
-// currents: D pi, D K, B pi, B_c pi and D Dbar, B Bbar thresholds.
-double remainder_threshold(int up, int down) {
-    if (up == pdg::charm) return down == pdg::down ? 2.01 : down == pdg::strange ? 2.36 : 6.42;
-    return down == pdg::bottom ? 5.42 : 1.;
-}
-
-double remainder_threshold(int quark) {
-    using namespace pdg;
-    switch (quark) {
-        case down : case up : return 1.;
-        case strange : return 1.5;
-        case charm : return 3.74;
-        default : return 10.56;
-    }
 }
 
 // sqrt(lambda(1, x, x_l)) [(1 - x_l)^2 + x (1 + x_l) - 2 x^2] / s with x = s / m^2, x_l = m_l^2 / m^2: the width of N -> l V for a
@@ -526,14 +508,14 @@ double NeutrinoResonance::width_invisible(int neutrino, int neutrino_2) {
 }
 
 double NeutrinoResonance::remainder_charged(int lepton, int up, int down) {
-    if (mHat - particleDataPtr->m0(lepton) < remainder_threshold(up, down)) return 0.;
+    if (mHat - particleDataPtr->m0(lepton) < remainder_threshold(up, -down)) return 0.;
     auto rest = width_charged_fermions(lepton, up, down);
     for (auto meson : charged_current_mesons(up, down)) rest -= width_charged_meson(lepton, meson);
     return std::max(rest, 0.);
 }
 
 double NeutrinoResonance::remainder_neutral(int neutrino, int quark) {
-    if (mHat < remainder_threshold(quark)) return 0.;
+    if (mHat < remainder_threshold(quark, -quark)) return 0.;
     auto family = quark == pdg::up ? pdg::down : quark;
     auto inclusive = width_neutral_fermions(neutrino, family) + (family == pdg::down ? width_neutral_fermions(neutrino, pdg::up) : 0.);
     auto rest = inclusive;

@@ -66,7 +66,7 @@ if(BUILD_TESTING)
         FetchContent_MakeAvailable(Catch2)
         list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     endif()
-    add_executable(tests tests/form_factors.cpp tests/widths.cpp tests/tau.cpp tests/mixing.cpp tests/data_weights.cpp tests/invariants.cpp tests/spin.cpp)
+    add_executable(tests tests/form_factors.cpp tests/widths.cpp tests/tau.cpp tests/mixing.cpp tests/data_weights.cpp tests/invariants.cpp tests/spin.cpp tests/quarks.cpp)
     target_link_libraries(tests hnl Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(tests PROPERTIES ENVIRONMENT "HNL_FATAL_WARNINGS=1") # any hnl::warn() fails the test
