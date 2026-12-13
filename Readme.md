@@ -75,7 +75,7 @@ Validation against counting the HNLs of events in which the parents decay as in 
 
 Widths of arXiv:1805.08567. Hadronic decays:
 
-* one meson at all masses: `l P` (pi, K, D, D_s, B, B_c), `l V` (rho, K\*, D\*, D_s\*, a_1), `nu P` (pi0, eta, eta', eta_c), `nu V` (rho0, omega, phi, J/psi, a_1). The K\* and a_1 couplings come from tau decays, as g_rho in the paper. The neutral-current factors of omega, phi and J/psi follow from the quark couplings with the paper's decay constants and are smaller than in its table (see `correction_factor`). `l rho`, `nu rho0` and `l K*` are two mesons of the vector current (the paper's N -> l pi pi, app. B.3, with the form factor of Pythia's tau decays), integrated over their mass from the two-meson threshold and normalised to tau -> rho nu and K\* nu like the narrow width: below m_l + m_V they come from the tail of the V (N -> mu pi pi0 is 0.14 times N -> mu pi at 0.8 GeV), at m_N = 1-5 GeV they are 0.93-1.05 (rho) and 0.91-1.08 (K\*, from 1.1 GeV) times the narrow width, more just above m_l + m_V where that starts from zero;
+* one meson at all masses: `l P` (pi, K, D, D_s, B, B_c), `l V` (rho, K\*, D\*, D_s\*, a_1), `nu P` (pi0, eta, eta', eta_c), `nu V` (rho0, omega, phi, J/psi, a_1). The K\* and a_1 couplings come from tau decays, as g_rho in the paper. The neutral-current factors of omega, phi and J/psi follow from the quark couplings with the paper's decay constants and are smaller than in its table (see `correction_factor`). `l rho`, `nu rho0` and `l K*` are two mesons of the vector current (the paper's N -> l pi pi, app. B.3, with the form factor of Pythia's tau decays), integrated over their mass from the two-meson threshold and normalised to tau -> rho nu and K\* nu like the narrow width: below m_l + m_V they come from the tail of the V (N -> mu pi pi0 is 0.14 times N -> mu pi at 0.8 GeV), at m_N = 1-5 GeV they are 0.94-1.05 (rho) and 0.88-1.07 (K\*, from 1.1 GeV) times the narrow width, more just above m_l + m_V where that starts from zero;
 * for each quark current, the remainder of the inclusive width (quarks with the QCD correction, alpha_s at three loops) over its one-meson channels, if positive and above the lightest states those channels do not cover. The quark pair fragments in Pythia's hadron level (meMode 94 with the V-A matrix element for the charged current, 93 for the neutral one).
 
 At m_N = m_tau the charged-current channels reproduce tau decays (pi : rho : a_1 : rest).
@@ -138,7 +138,7 @@ Decay constants (`decay_constant()` in `ResonanceWidths.cpp`, conventions of 180
 | rho | 0.162 GeV^2 | 1805.08567, from tau -> rho nu |
 | D*, D_s* | f = 223.5, 268.8 MeV, times the mass | ETMC, arXiv:1707.04529 |
 | omega, phi, J/psi | 0.153, 0.234, 1.29 GeV^2 | 1805.08567 table 9 |
-| K*, a_1 | 0.1795, 0.2839 GeV^2 | tau branching ratios of PDG 2025 |
+| K*, a_1 | 0.1814, 0.2839 GeV^2 | tau branching ratios of PDG 2025 |
 
 Pythia 8.318 defaults replaced in `set_physics_inputs()`:
 

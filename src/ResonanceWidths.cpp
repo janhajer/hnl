@@ -181,9 +181,11 @@ double decay_constant(int id) {
         case omega : return 0.153; // 1805.08567, table 9
         case phi : return 0.234; // 1805.08567, table 9
         case J_psi : return 1.29; // 1805.08567, table 9; HPQCD f_J/psi = 410.4 MeV (arXiv:2005.01845) gives 1.271
-        // not in 1805.08567; from tau decays with the l V formula (eq. 40) and Pythia's CKM, as g_rho there, with the
-        // tau branching ratios of PDG 2025:
-        case K_star_plus : return 0.1795; // BR(tau -> K* nu) / BR(tau -> pi nu) = 1.20 / 10.82 %
+        // not in 1805.08567; from tau decays with the l V formula (eq. 40) and the CKM of set_physics_inputs(), as g_rho
+        // there, with the tau branching ratios of PDG 2025:
+        // BR(tau -> K* nu) / BR(tau -> pi nu) = 1.20 / 10.82 %; 1.20 % is also the vector part of tau -> K pi nu, (0.838 +
+        // 0.433) % times 0.95, the share of K*(892) and K*(1410) in the default fit of Belle (arXiv:0706.2231)
+        case K_star_plus : return 0.1814;
         case a_1_plus : return 0.2839; // BR(tau -> 3 pi nu, ex. K0) / BR(tau -> pi nu) = (9.02 + 9.26) / 10.82 %, m_a1 = 1.23 GeV
         case a_1_0 : return 0.2839;
         default : warn("decay_constant for meson", id, "not known");
