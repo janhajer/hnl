@@ -289,3 +289,31 @@ TEST_CASE("a quark channel just above the mass at which it opens fragments into 
         CHECK(found.begin()->second == all);
     }
 }
+
+TEST_CASE("the quark channels of a Dirac Nbar are the charge conjugates of those of N, at their branching ratios", "[quarks]") {
+    // Nbar at 5 GeV (e mixing), only the quark channels on: Pythia conjugates the channels of N, NeutrinoDecays generates
+    // them with L = -1 and MesonDecays fragments the conjugated quarks with the charge and four-momentum of the HNL
+    Gun gun(N_e, 5., false, 9, is_quark_channel);
+    std::map<std::multiset<int>, double> expected;
+    double sum = 0.;
+    hnl::for_each(*gun.pythia.particleData.particleDataEntryPtr(N_e), [&](Pythia8::DecayChannel const& channel) {
+        if (channel.onMode() != 1 || channel.bRatio() <= 0.) return;
+        std::multiset<int> conjugate;
+        for (int id : channel_class(channel)) conjugate.insert(-id);
+        expected[conjugate] += channel.bRatio();
+        sum += channel.bRatio();
+    });
+    gun.id = -N_e;
+    int all = 0;
+    auto found = quark_decays(gun, 50000, all);
+    CHECK(gun.hadron_level_failures() == 0);
+    for (auto const& [decay, ratio] : expected) {
+        double fraction = ratio / sum, sigma = std::sqrt(fraction * (1. - fraction) / all);
+        INFO("Nbar -> " << text(decay) << "fraction " << fraction << ", found " << found[decay] << " of " << all);
+        CHECK_THAT(double(found[decay]) / all, WithinAbs(fraction, 5. * sigma));
+    }
+    for (auto const& [decay, count] : found) {
+        INFO("Nbar -> " << text(decay) << count << " times");
+        CHECK(expected.count(decay) == 1);
+    }
+}

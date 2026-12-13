@@ -15,6 +15,8 @@ enum : int {
     down = 1, up = 2, strange = 3, charm = 4, bottom = 5, top = 6,
     // leptons (electron, muon and tau are the negatively charged ones)
     electron = 11, nu_e = 12, muon = 13, nu_mu = 14, tau = 15, nu_tau = 16,
+    // gauge bosons
+    W_plus = 24,
     // heavy neutral leptons, as in Pythia's nu_Re, nu_Rmu and nu_Rtau
     N_e = 9900012, N_mu = 9900014, N_tau = 9900016,
     // light pseudoscalar and vector mesons

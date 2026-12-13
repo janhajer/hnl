@@ -267,7 +267,10 @@ int MesonDecays::production_lepton_number(Pythia8::Event const& event, int line)
 //   s_tau in its line.
 // - tau, whatever its mother (the kinematics are those of Pythia's SM decay): k_tau in place of k_l and the neutrino (or
 //   HNL) in place of k_N, in P -> l N and, if matrix_element() knows the transition, in hadron -> h l N. Unpolarised from
-//   anything else (W, Z, Upsilon -> tau tau, partonic decays, transitions without form factors) and without hnl_spin.
+//   W -> tau nu: helicity -1 for tau-, +1 for tau+ in the rest frame of the W, whatever the polarisation of the W (V-A
+//   with a massless neutrino; corrections of order m_tau^2 / m_W^2), also after QED radiation of the tau (the W is the
+//   mother of its top copy). Unpolarised from anything else (Z, Upsilon -> tau tau, partonic decays, transitions without
+//   form factors) and without hnl_spin.
 Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
     auto const& particle = event[line]; // the HNL or the tau
     bool tau = particle.idAbs() == pdg::tau;
@@ -279,6 +282,18 @@ Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
         double m = particle.m();
         return h * Pythia8::Vec4(p.px() / p.pAbs() * p.e() / m, p.py() / p.pAbs() * p.e() / m, p.pz() / p.pAbs() * p.e() / m, p.pAbs() / m);
     };
+    if (tau) { // W -> tau nu
+        auto const& top = event[particle.iTopCopyId()];
+        if (top.mother1() > 0 && top.mother2() == 0 && event[top.mother1()].idAbs() == pdg::W_plus && particle.pAbs() > 0.) {
+            auto const& w = event[top.mother1()];
+            auto k = particle.p();
+            k.bstback(w.p(), w.m());
+            double h = - lepton_number(particle.id()), m_tau = particle.m();
+            Pythia8::Vec4 s(h * k.px() / k.pAbs() * k.e() / m_tau, h * k.py() / k.pAbs() * k.e() / m_tau, h * k.pz() / k.pAbs() * k.e() / m_tau, h * k.pAbs() / m_tau);
+            s.bst(w.p(), w.m());
+            return s;
+        }
+    }
     if (particle.mother1() <= 0 || particle.mother2() > 0) return given();
     auto const& parent = event[particle.mother1()];
     if (!tau && std::find(mesons.begin(), mesons.end(), parent.idAbs()) == mesons.end()) return given();

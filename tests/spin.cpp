@@ -332,7 +332,7 @@ TEST_CASE("every production of the HNL gives it a polarisation, left-handed if i
 TEST_CASE("the muon of N -> mu pi follows the spin of the HNL from B0 -> D- mu+ N", "[spin]") {
     // P_L = -0.738 (helicity of the HNL at 1 GeV with the BCL form factors of B -> D): independent calculation with explicit
     // Dirac traces; +0.738 for the CP conjugate anti-B0 -> D+ mu- N. Dirac: N -> mu- pi+ only, and Nbar -> mu+ pi- from
-    // anti-B0 (MesonDecays conjugates the decay, NeutrinoResonance has no Nbar); Majorana: the lepton-number violating
+    // anti-B0 (the Dirac HNL of NeutrinoResonance has an antiparticle, Nbar, whose decays Pythia conjugates); Majorana: the lepton-number violating
     // decay has the opposite angle.
     double m_N = 1.;
     for (auto [parent, majorana] : std::vector<std::pair<int, bool>>{{B_0, false}, {-B_0, false}, {B_0, true}, {-B_0, true}}) {
@@ -1146,5 +1146,100 @@ TEST_CASE("an HNL from a particle gun decays with the helicity pol() it is given
             CHECK(mean.n > 5000);
             CHECK_THAT(mean.mean(), WithinAbs(0., 5. * mean.error()));
         }
+    }
+}
+
+TEST_CASE("a Dirac HNL from tau+ is an Nbar and decays only into mu+ pi-, a Majorana one into both with opposite angles", "[spin]") {
+    // D_s+ -> tau+ nu, tau+ -> Nbar pi+ (the tau polarised by its production), N -> mu pi at 1 GeV, and the CP conjugate:
+    // the muon in the HNL frame follows the polarisation of the HNL from the polarised tau, with the analysing power of
+    // N -> l P and the sign of the lepton number of the decay; Dirac: only the HNL of the production lepton number and
+    // only its lepton-number conserving decay
+    double m_N = 1.;
+    for (auto [parent, majorana] : std::vector<std::pair<int, bool>>{{D_s, false}, {-D_s, false}, {D_s, true}, {-D_s, true}}) {
+        INFO("parent " << parent << ", majorana " << majorana);
+        Chain chain(parent, {-tau, nu_tau}, m_N, majorana, {{muon, pi_plus}, {-muon, -pi_plus}}, true, 31, {hnl_id, -pi_plus});
+        double alpha = analysing_power(m_N, chain.pythia.particleData.m0(muon), chain.pythia.particleData.m0(pi_plus));
+        int L_N = parent > 0 ? -1 : 1; // tau+ -> Nbar pi+: the HNL is created like an antineutrino
+        std::map<int, Mean> cos, closure;
+        std::set<int> hnl_ids;
+        Mean helicities;
+        for (int event = 0; event < 20000; ++event) {
+            int line = chain.next(10.);
+            REQUIRE(line > 0);
+            auto const& hnl = chain.pythia.event[line];
+            hnl_ids.insert(hnl.id());
+            REQUIRE(hnl.daughter2() == hnl.daughter1() + 1);
+            int mu = chain.pythia.event[hnl.daughter1()].idAbs() == muon ? hnl.daughter1() : hnl.daughter2();
+            auto [k_mu, z] = in_hnl_frame(chain.pythia.event, line, chain.pythia.event[mu].p());
+            double c = (k_mu.px() * z.px() + k_mu.py() * z.py() + k_mu.pz() * z.pz()) / k_mu.pAbs();
+            int L = chain.pythia.event[mu].id() > 0 ? 1 : -1;
+            double h = helicity(chain.pythia.event, line, chain.decays->polarisation(chain.pythia.event, line));
+            helicities.add(h);
+            cos[L].add(c);
+            closure[L].add(c - L * alpha * h / 3.);
+        }
+        CHECK_THAT(helicities.mean(), WithinAbs(-L_N, 0.002)); // m_pi << m_tau: nearly a pure helicity state
+        for (auto const& [L, mean] : closure) {
+            INFO("L = " << L << ": <cos> " << cos[L].mean() << ", closure " << mean.mean() << " +- " << mean.error());
+            CHECK(cos[L].n > 5000);
+            CHECK_THAT(mean.mean(), WithinAbs(0., 5. * mean.error()));
+        }
+        if (majorana) {
+            CHECK(cos.size() == 2);
+            CHECK(hnl_ids == std::set<int>{hnl_id});
+        } else {
+            CHECK(cos.size() == 1);
+            CHECK(cos.count(L_N) == 1);
+            CHECK(hnl_ids == std::set<int>{L_N * hnl_id});
+        }
+    }
+}
+
+TEST_CASE("a tau from W -> tau nu has helicity -1 for tau- and +1 for tau+, also as a copy of itself", "[spin]") {
+    // W at 30 GeV along (1, 2, 2) / 3, tau of random direction in the W frame, tau- -> N pi- at 1 GeV: the HNL direction
+    // against the polarisation of the tau as in the D_s test, <n.P - L alpha |P|^2 / 3> = 0
+    double m_N = 1.;
+    Chain chain(tau, {hnl_id, -pi_plus}, m_N, true, {}, false, 37);
+    auto& event = chain.pythia.event;
+    auto& data = chain.pythia.particleData;
+    double m_W = data.m0(W_plus), m_tau = data.m0(tau), p_W = 30.;
+    double alpha = tau_analysing_power(false, m_tau, m_N, data.m0(pi_plus));
+    Pythia8::Vec4 W(p_W / 3., 2. * p_W / 3., 2. * p_W / 3., std::sqrt(p_W * p_W + m_W * m_W));
+    for (int L_tau : {1, -1}) for (bool copy : {false, true}) {
+        INFO("tau lepton number " << L_tau << (copy ? ", copy of the tau" : ""));
+        Mean h, closure;
+        for (int iev = 0; iev < 20000; ++iev) {
+            event.reset();
+            auto [k_tau, k_nu] = chain.pythia.rndm.phaseSpace2(m_W, m_tau, 0.);
+            k_tau.bst(W, m_W);
+            k_nu.bst(W, m_W);
+            event.append(-L_tau * W_plus, -22, 0, 0, 2, 3, 0, 0, W, m_W);
+            int tau_line = event.append(L_tau * tau, copy ? -23 : 23, 1, 0, 0, 0, 0, 0, k_tau, m_tau);
+            event.append(-L_tau * nu_tau, 23, 1, 0, 0, 0, 0, 0, k_nu, 0.);
+            if (copy) { // a recoil copy, as after the shower
+                int last = event.append(L_tau * tau, 52, tau_line, tau_line, 0, 0, 0, 0, k_tau, m_tau);
+                event[tau_line].daughters(last, last);
+                tau_line = last;
+            }
+            REQUIRE(chain.pythia.next());
+            auto const& tau_particle = event[tau_line];
+            REQUIRE(tau_particle.daughter1() > 0);
+            int line = 0;
+            for (int daughter : tau_particle.daughterList()) if (event[daughter].idAbs() == hnl_id) line = daughter;
+            REQUIRE(line > 0);
+            auto s = chain.decays->polarisation(event, tau_line);
+            CHECK_THAT(s * tau_particle.p(), WithinAbs(0., 1e-9 * tau_particle.e()));
+            auto s_W = s, k = tau_particle.p();
+            s_W.bstback(W, m_W);
+            k.bstback(W, m_W);
+            h.add((s_W.px() * k.px() + s_W.py() * k.py() + s_W.pz() * k.pz()) / k.pAbs() * m_tau / k.e()); // helicity in the W frame
+            auto P = s, n = event[line].p(); // both in the tau frame by the same boost (a detour through the W frame rotates)
+            P.bstback(tau_particle.p(), tau_particle.m());
+            n.bstback(tau_particle.p(), tau_particle.m());
+            closure.add(scalar(n, P) / n.pAbs() - L_tau * alpha * scalar(P, P) / 3.);
+        }
+        INFO("<h_tau> " << h.mean() << ", closure " << closure.mean() << " +- " << closure.error());
+        CHECK_THAT(h.mean(), WithinAbs(-L_tau, 1e-9));
+        CHECK_THAT(closure.mean(), WithinAbs(0., 5. * closure.error()));
     }
 }
