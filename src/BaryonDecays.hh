@@ -30,6 +30,29 @@ double lambda_b_width(double m_b, double m_c, double m_l, double m_N);
 double lambda_b_proton_width(double m_b, double m_u, double m_l, double m_N);
 double lambda_c_width(double m_c, double m_s, double m_l, double m_N);
 
+// Lambda_b -> Lambda_c(2595) (J^P = 1/2-) and Lambda_c(2625) (3/2-) l N in heavy-quark effective theory to O(alpha_s,
+// Lambda/m_c,b) of Papucci, Robinson, arXiv:2105.09330 (eqs. (16), (17); at alpha_s = 0 the currents of Leibovich, Stewart),
+// with their inputs (table I). The Isgur-Wise parameters are fitted here, as there, to the twelve points of the quark model of
+// Pervin, Roberts, Capstick in their fig. 1 (dGamma/dw for l and tau, 20 % errors): sigma(1) = 0.921(44), sigma' = -1.71(16),
+// sigma_1-hat = 0.66(40) GeV, phi_c-hat = 0.35(23) GeV, chi^2 = 0.31, which gives their f(Lambda_c*) = Gamma / Gamma(Lambda_c
+// mu nu) and R(Lambda_c*) to 5 %. Their printed eq. (20) values (1.0, -1.8, 0.9, 0.2) give 10-16 % more rate than their own
+// figure and f (chi^2 = 6.3; with sigma(1) = 0.99, as they quote for this fit, 2.9). The normalisation is that of a quark model:
+// about +-30 % (the measured branching ratios, +-45 %). The lattice QCD form factors of Meinel, Rendon (arXiv:2103.08775,
+// 2107.13140) cover only w < 1.05.
+
+// C_S, C_P, C_V1, C_V2, C_V3, C_A1, C_A2, C_A3 of the O(alpha_s) matching of QCD onto HQET at mu^2 = m_b m_c, z = m_c / m_b
+// (arXiv:1703.05330, eq. (A1))
+std::array<double, 8> heavy_quark_alpha_s_corrections(double w, double z);
+
+// d_V1, d_V2, d_V3, d_A1, d_A2, d_A3, 0, 0 (Lambda_c(2595)) or l_V1 .. l_V4, l_A1 .. l_A4 (Lambda_c(2625)) at w = v.v'
+std::array<double, 8> lambda_c_star_form_factors(int id_to, double w);
+
+// the same as lambda_b_matrix_element() for Lambda_b(p) -> Lambda_c*(p_c) l-(k_l) N(k_N), id_to = +-14122 or +-4124 (warns otherwise)
+double lambda_c_star_matrix_element(int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_c, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N);
+
+// Gamma(Lambda_b -> Lambda_c* l N) / (G_F^2 |V_cb|^2 |U|^2) [GeV^5]
+double lambda_c_star_width(int id_to, double m_b, double m_c, double m_l, double m_N);
+
 // Lambda_b with its HNL channels Lambda_b -> Lambda_c+ l- N, or Lambda_c+ with Lambda_c+ -> Lambda l+ N (id_from = pdg::Lambda_c);
 // width SM plus HNL (Resonance)
 struct BaryonResonance : public Resonance {

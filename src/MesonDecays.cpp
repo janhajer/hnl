@@ -41,7 +41,7 @@ bool has_matrix_element(int id_from, int id_to) {
     using namespace pdg;
     id_from = std::abs(id_from);
     id_to = std::abs(id_to);
-    if (id_from == Lambda_b) return id_to == Lambda_c || id_to == proton;
+    if (id_from == Lambda_b) return id_to == Lambda_c || id_to == proton || is_excited_lambda_c(id_to);
     if (id_from == Xi_b_minus || id_from == Xi_b_0) return id_to == (id_from == Xi_b_minus ? Xi_c_0 : Xi_c_plus);
     if (id_from == Lambda_c) return id_to == Lambda;
     if (is_excited_charm(id_to)) return is_B(id_from) || is_B_s(id_from);
@@ -289,11 +289,16 @@ int MesonDecays::production_lepton_number(Pythia8::Event const& event, int line)
 //   helicity pol() it is given, if set. In tau -> N X the tau enters with its own polarisation: k_tau -> k_tau - L m_tau
 //   s_tau in its line.
 // - tau, whatever its mother (the kinematics are those of Pythia's SM decay): k_tau in place of k_l and the neutrino (or
-//   HNL) in place of k_N, in P -> l N and, if matrix_element() knows the transition, in hadron -> h l N. Unpolarised from
-//   W -> tau nu: helicity -1 for tau-, +1 for tau+ in the rest frame of the W, whatever the polarisation of the W (V-A
-//   with a massless neutrino; corrections of order m_tau^2 / m_W^2), also after QED radiation of the tau (the W is the
-//   mother of its top copy). Unpolarised from anything else (Z, Upsilon -> tau tau, partonic decays, transitions without
-//   form factors) and without hnl_spin.
+//   HNL) in place of k_N, in P -> l N and, if matrix_element() knows the transition, in hadron -> h l N. A b hadron -> h tau
+//   nu without form factors here (B -> a_1, f_2, ...; B_c -> psi(2S); the partonic Omega_b -> nubar tau c (ss), which Pythia
+//   turns into an Omega_c(*), while the partonic Xi_b gives a Xi_c, with form factors) has the polarisation of the matrix
+//   element with which Pythia generates it (meMode 22, the free-quark (P k_nu)(p_h k_tau) of b -> c tau nu with the hadron
+//   as the c quark), so that polarisation and kinematics agree. An approximation: for the spin-0 hadrons (a_0, f_0, eta_c(2S);
+//   3e-4 of the b-hadron taus) the longitudinal polarisation in the tau nu frame is positive, as in B -> D tau nu, against
+//   about -0.25 from the free quark. W -> tau nu: helicity -1 for tau-, +1 for tau+ in the rest frame of the W, whatever the
+//   polarisation of the W (V-A with a massless neutrino; corrections of order m_tau^2 / m_W^2), also after QED radiation of
+//   the tau (the W is the mother of its top copy). Unpolarised from anything else (Z, Upsilon -> tau tau, B -> K tau tau, a
+//   photon in place of the hadron) and without hnl_spin.
 Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
     auto const& particle = event[line]; // the HNL or the tau
     bool tau = particle.idAbs() == pdg::tau;
@@ -353,6 +358,7 @@ Pythia8::Vec4 MesonDecays::polarisation(Pythia8::Event const& event, int line) {
             J = gradient([&](Pythia8::Vec4 const& v) { return lepton_tensor(P, k_nu, v); });
         else if (others == 2 && id_nu != 0 && id_h != 0 && has_matrix_element(parent.id(), id_h)) // hadron -> h tau nu
             J = gradient([&](Pythia8::Vec4 const& v) { return matrix_element(parent.id(), id_h, P, p_h, v, k_nu); });
+        else if (others == 2 && id_nu != 0 && std::abs(id_h) > 100 && is_bottom_hadron(parent.id())) J = (P * k_nu) * p_h; // free quark
         else return given();
     } else if (parent.idAbs() == pdg::tau) { // tau -> N X: tau_matrix_element() of the polarised tau over the slot of the HNL
         auto k_tau = P - lepton_number(parent.id()) * m * at_rest(polarisation(event, particle.mother1()));
@@ -475,6 +481,7 @@ bool MesonDecays::decay(std::vector<int>& ids, std::vector<double>& masses, std:
 
 double MesonDecays::matrix_element(int id_from, int id_to, Pythia8::Vec4 const& p, Pythia8::Vec4 const& p_to, Pythia8::Vec4 const& k_l, Pythia8::Vec4 const& k_N) {
     if (std::abs(id_to) == pdg::proton) return lambda_b_proton_matrix_element(p, p_to, k_l, k_N); // Lambda_b -> p l N
+    if (is_excited_lambda_c(std::abs(id_to))) return lambda_c_star_matrix_element(id_to, p, p_to, k_l, k_N); // Lambda_b -> Lambda_c(2595, 2625) l N
     if (std::abs(id_from) == pdg::Lambda_b || std::abs(id_from) == pdg::Xi_b_minus || std::abs(id_from) == pdg::Xi_b_0)
         return lambda_b_matrix_element(p, p_to, k_l, k_N); // Lambda_b -> Lambda_c, Xi_b -> Xi_c l N
     if (std::abs(id_from) == pdg::Lambda_c) return lambda_c_matrix_element(p, p_to, k_l, k_N); // Lambda_c -> Lambda l N

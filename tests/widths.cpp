@@ -455,3 +455,81 @@ TEST_CASE("B -> D_1 l nu: the matrix element reproduces dGamma / dw dcos(theta) 
         CHECK_THAT(numeric, WithinRel(closed, 1e-6));
     }
 }
+
+namespace {
+
+// Sum over all spins of |A|^2 of the SM helicity amplitudes of Lambda_b -> Lambda_c* l nu, app. A of arXiv:2105.09330 (their
+// eq. (A3): d^2 Gamma / dw dcos = G_F^2 m^5 r^3 / (32 pi^3) sqrt(w^2 - 1) (q^2 - r_l^2)^2 / q^2 sum |A|^2, q^2 and r_l in
+// units of m_Lambda_b), theta the angle of the lepton to the W in the l nu frame: s_b = - as printed (alpha = beta = 0),
+// s_b = + by their conjugation relation (theta -> pi - theta, sqrt(w^2 - 1) -> -sqrt(w^2 - 1))
+double helicity_sum(bool half, std::array<double, 8> const& f, double r, double r_l, double w, double c) {
+    double q2 = 1. - 2. * r * w + sqr(r), sq = std::sqrt(q2), r6 = std::sqrt(6.), r23 = std::sqrt(2. / 3.), r2 = std::sqrt(2.);
+    auto amplitudes = [&](double c, double root) {
+        double w_p = w + root, w_m = w - root, S_p = std::sqrt(w_p) + std::sqrt(w_m), S_m = std::sqrt(w_p) - std::sqrt(w_m);
+        double s = std::sqrt(1. - sqr(c)), c2 = (1. + c) / 2., s2 = (1. - c) / 2.;
+        double R_p = (r + 1.) * S_m + (r - 1.) * S_p * c, R_m = (r - 1.) * S_p + (r + 1.) * S_m * c;
+        double O_p = r - w + root * c, O_t = r * w - 1. + r * root * c, O_0 = root + (r - w) * c;
+        if (half) {
+            double V1 = f[0], V2 = f[1], V3 = f[2], A1 = f[3], A2 = f[4], A3 = f[5];
+            double a_11 = R_p * V1 * r_l / (2. * q2) + r_l * S_m * (V3 * O_p + V2 * O_t) / (2. * q2) + R_m * A1 * r_l / (2. * q2) + r_l * S_p * (A3 * O_p + A2 * O_t) / (2. * q2);
+            double a_12 = s * (- (r - 1.) * V1 * S_p - (r * V2 + V3) * root * S_m - (1. + r) * A1 * S_m - (r * A2 + A3) * root * S_p) / (2. * sq);
+            double a_21 = s * (- V1 * r_l * S_p - A1 * r_l * S_m) / (2. * sq);
+            double a_22 = c2 * (- V1 * S_p - A1 * S_m);
+            return sqr(a_11) + sqr(a_12) + sqr(a_21) + sqr(a_22);
+        }
+        double V1 = f[0], V2 = f[1], V3 = f[2], V4 = f[3], A1 = f[4], A2 = f[5], A3 = f[6], A4 = f[7];
+        double a_m1 = s * (- V1 * r_l * root * S_m + V4 * r_l * S_p / 2. - A1 * r_l * root * S_p + A4 * r_l * S_m / 2.) / (r6 * sq);
+        double a_m2 = c2 * (- r23 * V1 * root * S_m + V4 * S_p / r6 - r23 * A1 * root * S_p + A4 * S_m / r6);
+        double a_p1 = (R_m * V1 * r_l * root - r_l * S_p * (- root * (V3 * O_p + V2 * O_t) + V4 * O_0) + R_p * A1 * r_l * root - r_l * S_m * (- root * (A3 * O_p + A2 * O_t) + A4 * O_0)) / (r6 * q2);
+        double a_p2 = s * (- (1. + r) * V1 * root * S_m + (V3 + V4 * (r - w) - V3 * sqr(w) + V2 * (r - r * sqr(w))) * S_p - (r - 1.) * A1 * root * S_p
+                           + (A3 + A4 * (r - w) - A3 * sqr(w) + A2 * (r - r * sqr(w))) * S_m) / (r6 * sq);
+        double a_t1 = s * (- V4 * r_l * S_p - A4 * r_l * S_m) / (2. * r2 * sq);
+        double a_t2 = s2 * (V4 * S_p + A4 * S_m) / r2;
+        return sqr(a_m1) + sqr(a_m2) + sqr(a_p1) + sqr(a_p2) + sqr(a_t1) + sqr(a_t2);
+    };
+    double root = std::sqrt(sqr(w) - 1.);
+    return amplitudes(c, root) + amplitudes(-c, -root);
+}
+
+}
+
+TEST_CASE("Lambda_b -> Lambda_c(2595), Lambda_c(2625) l nu: the matrix element reproduces the helicity amplitudes of Papucci, Robinson", "[decays]") {
+    // |M|^2 / (G_F^2 |V_cb|^2) averaged over the Lambda_b spin = 4 m^4 r (q^2 - r_l^2) sum |A|^2 (their amplitudes carry
+    // 2 sqrt2 G_F m^2 sqrt(r (q^2 - r_l^2))); the Dirac traces with the Rarita-Schwinger spin sum against the closed forms
+    using namespace hnl::pdg;
+    double m = 5.6194;
+    for (int baryon : {Lambda_c_2595, Lambda_c_2625}) for (double m_l : {0.000511, 0.105658, 1.77686}) for (double w : {1.01, 1.1, 1.19, 1.3}) for (double c : {-0.8, -0.1, 0.5, 0.95}) {
+        double m_to = baryon == Lambda_c_2595 ? 2.59225 : 2.6281, r = m_to / m, q2 = sqr(m) + sqr(m_to) - 2. * m * m_to * w;
+        if (q2 <= sqr(m_l)) continue;
+        double p_l = (q2 - sqr(m_l)) / (2. * std::sqrt(q2)), p_q = std::sqrt(kallen(sqr(m), q2, sqr(m_to))) / (2. * m);
+        Pythia8::Vec4 k_l(p_l * std::sqrt(1. - sqr(c)), 0., p_l * c, std::sqrt(sqr(p_l) + sqr(m_l))), k_N(-k_l.px(), 0., -k_l.pz(), p_l);
+        k_l.bst(0., 0., p_q / std::sqrt(sqr(p_q) + q2));
+        k_N.bst(0., 0., p_q / std::sqrt(sqr(p_q) + q2));
+        Pythia8::Vec4 p_to(0., 0., -p_q, std::sqrt(sqr(p_q) + sqr(m_to)));
+        double r_l = m_l / m, closed = 4. * std::pow(m, 4) * r * (q2 / sqr(m) - sqr(r_l)) * helicity_sum(baryon == Lambda_c_2595, hnl::lambda_c_star_form_factors(baryon, w), r, r_l, w, c);
+        INFO(baryon << " m_l " << m_l << " w " << w << " cos " << c);
+        CHECK_THAT(hnl::lambda_c_star_matrix_element(baryon, Pythia8::Vec4(0., 0., 0., m), p_to, k_l, k_N), WithinRel(closed, 1e-9));
+    }
+}
+
+TEST_CASE("Lambda_b -> Lambda_c* l nu: the O(alpha_s) matching at zero recoil, f(Lambda_c*) and R(Lambda_c*) of Papucci, Robinson", "[widths]") {
+    using namespace hnl::pdg;
+    // C_Gamma(1) of arXiv:1703.05330, eq. (A4), against its general expressions (with the dilogarithms) at w -> 1
+    double z = 0.29, L = std::log(z);
+    auto C = hnl::heavy_quark_alpha_s_corrections(1. + 1e-7, z);
+    std::array<double, 8> one{- 2. / 3., 2. / 3., - 4. / 3. - (1. + z) / (1. - z) * L, - 2. * (1. - z + z * L) / (3. * sqr(1. - z)), 2. * z * (1. - z + L) / (3. * sqr(1. - z)),
+                              - 8. / 3. - (1. + z) / (1. - z) * L, - 2. * (3. - 2. * z - sqr(z) + (5. - z) * z * L) / (3. * cube(1. - z)), 2. * z * (1. + 2. * z - 3. * sqr(z) + (5. * z - 1.) * L) / (3. * cube(1. - z))};
+    for (int i = 0; i < 8; ++i) CHECK_THAT(C[i], WithinAbs(one[i], 1e-6));
+    // f = Gamma(Lambda_c* mu nu) / Gamma(Lambda_c mu nu) = 0.130(3), 0.259(4) (their sec. IV A; here with the lattice Lambda_c
+    // rate) and R(tau / mu) = 0.15(1), 0.11(1) (their eq. (24)): the parameters fitted to their quark-model points give f =
+    // 0.136, 0.270 and R = 0.158, 0.107 (their printed eq. (20) values: f = 0.153, 0.297, R = 0.168, 0.108)
+    double m = 5.6194, m_2595 = 2.59225, m_2625 = 2.6281, m_mu = 0.105658, m_tau = 1.77686;
+    double mu_2595 = hnl::lambda_c_star_width(Lambda_c_2595, m, m_2595, m_mu, 0.), mu_2625 = hnl::lambda_c_star_width(Lambda_c_2625, m, m_2625, m_mu, 0.);
+    double lambda_c = hnl::lambda_b_width(m, 2.28646, m_mu, 0.);
+    double R_2595 = hnl::lambda_c_star_width(Lambda_c_2595, m, m_2595, m_tau, 0.) / mu_2595, R_2625 = hnl::lambda_c_star_width(Lambda_c_2625, m, m_2625, m_tau, 0.) / mu_2625;
+    INFO("f " << mu_2595 / lambda_c << " " << mu_2625 / lambda_c << ", R " << R_2595 << " " << R_2625);
+    CHECK_THAT(mu_2595 / lambda_c, WithinRel(0.130, 0.06));
+    CHECK_THAT(mu_2625 / lambda_c, WithinRel(0.259, 0.06));
+    CHECK_THAT(R_2595, WithinAbs(0.15, 0.01));
+    CHECK_THAT(R_2625, WithinAbs(0.11, 0.01));
+}
