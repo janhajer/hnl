@@ -27,6 +27,7 @@
 #include "Pythia8/Pythia.h"
 
 #include "MesonDecays.hh"
+#include "MultiHadrons.hh"
 #include "PhysicsInputs.hh"
 #include "ResonanceWidths.hh"
 #include "TauResonance.hh"
@@ -136,6 +137,20 @@ double vector_analysing_power(double m_N, double m_l, double m_V) {
     double N2 = m_N * m_N, l2 = m_l * m_l, V2 = m_V * m_V, l_q = (N2 - l2 - V2) / 2.;
     double p = std::sqrt(kallen(N2, l2, V2)) / (2. * m_N), E_l = (N2 + l2 - V2) / (2. * m_N), E_V = (N2 - l2 + V2) / (2. * m_N);
     return p * (1. - 2. * l_q / V2) / (E_l + 2. * l_q * E_V / V2);
+}
+
+// analysing power of the lepton in N -> l- u dbar with the hadronic mass W of tau decays: vector_analysing_power() over
+// dGamma / ds ~ p_l (s k_l k_N + 2 (k_l q)(k_N q)) rho(s), the transverse current of massless quarks times the spectral function
+double multi_hadron_analysing_power(double m_N, double m_l) {
+    double N2 = m_N * m_N, l2 = m_l * m_l, low = hnl::multi_hadron_threshold, high = m_N - m_l, sum = 0., weighted = 0.;
+    int const steps = 20000;
+    for (int step = 0; step < steps; ++step) {
+        double W = low + (high - low) * (step + .5) / steps, s = W * W;
+        double weight = W * std::sqrt(kallen(N2, l2, s)) * (s * (N2 + l2 - s) / 2. + (N2 - l2 - s) * (N2 - l2 + s) / 2.) * hnl::multi_hadron_spectral_function(W);
+        sum += weight;
+        weighted += weight * vector_analysing_power(m_N, m_l, W);
+    }
+    return weighted / sum;
 }
 
 // analysing power of the HNL direction in tau- -> N h at rest, dGamma / dcos = (1 + alpha P cos) / 2 (cos: HNL against the
@@ -1154,7 +1169,8 @@ TEST_CASE("HNL decays keep their branching ratios when the channels without spin
 
 TEST_CASE("the quarks of N -> l U Dbar and nu q qbar follow the spin of the HNL and fragment into hadrons", "[spin]") {
     // B+ -> mu+ N at 2.5 GeV (Majorana). The charged lepton of N -> mu- u dbar and the neutrino of N -> nu u ubar go along
-    // the spin with the analysing power of their matrix element (Dalitz integral, Pythia's constituent quark masses); the
+    // the spin with the analysing power of their matrix element (nu u ubar: Dalitz integral, Pythia's constituent quark masses;
+    // mu- u dbar: the hadronic mass of tau decays, MultiHadrons.hh); the
     // charge conjugates (L = -1) the opposite way. The products of the HNL are the lepton and the hadrons of the
     // fragmentation of the quarks.
     double m_N = 2.5;
@@ -1163,7 +1179,7 @@ TEST_CASE("the quarks of N -> l U Dbar and nu q qbar follow the spin of the HNL 
     hnl::NeutrinoDecays decays(&data, &chain.pythia.rndm, &chain.pythia.coupSM);
     // the positron of N -> mu- e+ nu_e has alpha = 1 up to m_e^2 / E_e^2 (as in the test above): checks the integral
     CHECK_THAT(analysing_power(decays, hnl::NeutrinoChannel::leptons, {-electron, nu_e, muon}, {data.m0(electron), 0., data.m0(muon)}, m_N, 0), WithinAbs(1., 1e-3));
-    double alpha_charged = analysing_power(decays, hnl::NeutrinoChannel::charged_quarks, {-1, 2, muon}, {data.m0(1), data.m0(2), data.m0(muon)}, m_N, 2);
+    double alpha_charged = multi_hadron_analysing_power(m_N, data.m0(muon));
     double alpha_neutral = analysing_power(decays, hnl::NeutrinoChannel::neutral_quarks, {nu_mu, 2, -2}, {0., data.m0(2), data.m0(2)}, m_N, 0);
     INFO("alpha of mu in mu- u dbar " << alpha_charged << ", of nu in nu u ubar " << alpha_neutral);
     std::map<std::pair<bool, int>, Mean> closure; // (charged, L)

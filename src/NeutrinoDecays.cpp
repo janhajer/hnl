@@ -5,6 +5,7 @@
 
 #include "Pythia8/Basics.h"
 
+#include "MultiHadrons.hh"
 #include "NeutrinoDecays.hh"
 #include "id.hh"
 #include "util/io.hh"
@@ -265,6 +266,12 @@ double quark_pair_threshold(Pythia8::ParticleData& particle_data, int quark, int
     return heavy ? std::max(result, remainder_threshold(quark, antiquark)) : result;
 }
 
+bool is_up_down(std::vector<int> const& ids) {
+    if (ids.size() != 3) return false;
+    int a = std::abs(ids[0]), b = std::abs(ids[1]);
+    return std::min(a, b) == pdg::down && std::max(a, b) == pdg::up;
+}
+
 NeutrinoDecays::NeutrinoDecays(Pythia8::ParticleData* particle_data_, Pythia8::Rndm* rndm_, Pythia8::CoupSM* coup_sm_, Pythia8::HadronWidths* hadron_widths_) : particle_data(particle_data_), rndm(rndm_), coup_sm(coup_sm_), hadron_widths(hadron_widths_) {}
 
 bool NeutrinoDecays::handles(NeutrinoChannel channel) const {
@@ -454,17 +461,21 @@ void NeutrinoDecays::vector_current(double m_N, double s, Products& products) {
 
 // The mass m_ab of a pair of products with the phase-space weight p_c p_ab (c the third product) and isotropic two-body
 // decays give flat phase space, then the spin-summed |M|^2. The pair is products 1 and 2, or the quarks of l- U Dbar
-// (products 0 and 1), whose mass starts at quark_pair_threshold() for both quark channels.
+// (products 0 and 1), whose mass starts at quark_pair_threshold() for both quark channels. l- u dbar: massless quarks times
+// multi_hadron_spectral_function(), as the hadrons of tau decays (MultiHadrons.hh).
 bool NeutrinoDecays::three_body(NeutrinoChannel channel, double m_N, Products& products) {
     auto const& ids = products.ids;
     std::vector<double> m{particle_data->mSel(ids[0]), particle_data->mSel(ids[1]), particle_data->mSel(ids[2])};
+    bool charged_quarks = channel == NeutrinoChannel::charged_quarks, tau_spectrum = charged_quarks && is_up_down(ids);
+    if (tau_spectrum) m[0] = m[1] = 0.;
     if (m_N <= m[0] + m[1] + m[2]) return false;
     products.masses = m;
-    bool charged_quarks = channel == NeutrinoChannel::charged_quarks;
     std::size_t a = charged_quarks ? 0 : 1, b = charged_quarks ? 1 : 2, c = charged_quarks ? 2 : 0;
     double low = m[a] + m[b], high = m_N - m[c];
     if (charged_quarks || channel == NeutrinoChannel::neutral_quarks) low = std::max(low, quark_pair_threshold(*particle_data, ids[a], ids[b]));
+    if (tau_spectrum) low = std::max(low, multi_hadron_threshold);
     if (low >= high) return false;
+    double spectral_max = tau_spectrum ? multi_hadron_maximum(high) : 1.;
     double phase_space_max = momentum(m_N, m[c], low) * momentum(high, m[a], m[b]);
     double max = maximum(channel, m_N, products);
     Pythia8::Vec4 k_N(0., 0., 0., m_N);
@@ -472,6 +483,7 @@ bool NeutrinoDecays::three_body(NeutrinoChannel channel, double m_N, Products& p
     for (int tries = 0; tries < 100000; ++tries) {
         double m_ab = low + (high - low) * rndm->flat();
         if (momentum(m_N, m[c], m_ab) * momentum(m_ab, m[a], m[b]) < phase_space_max * rndm->flat()) continue;
+        if (tau_spectrum && multi_hadron_spectral_function(m_ab) < spectral_max * rndm->flat()) continue;
         auto [k_a, k_b] = rndm->phaseSpace2(m_ab, m[a], m[b]);
         auto [k_c, k_ab] = rndm->phaseSpace2(m_N, m[c], m_ab);
         k_a.bst(k_ab, m_ab);

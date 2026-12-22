@@ -1,0 +1,169 @@
+// The hadrons of N -> l- u dbar beyond the one-meson channels (MultiHadrons.hh) against tau decays, which the same current makes
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <memory>
+#include <numeric>
+#include <string>
+#include <vector>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "Pythia8/Pythia.h"
+
+#include "MesonDecays.hh"
+#include "MultiHadrons.hh"
+#include "NeutrinoDecays.hh"
+#include "ResonanceWidths.hh"
+#include "id.hh"
+#include "pythia.hh"
+
+using Catch::Matchers::WithinAbs;
+
+namespace {
+
+// pions, kaons, etas and anything else, resonances as what they decay into
+std::string content(std::vector<int> const& hadrons) {
+    int pi = 0, K = 0, eta = 0, other = 0;
+    for (int id : hadrons) switch (std::abs(id)) {
+        case 111 : case 211 : pi += 1; break;
+        case 113 : case 213 : pi += 2; break;
+        case 223 : pi += 3; break;
+        case 311 : case 321 : K += 1; break;
+        case 313 : case 323 : K += 1; pi += 1; break;
+        case 333 : K += 2; break;
+        case 221 : eta += 1; break;
+        default : other += 1;
+    }
+    auto text = [](int n, std::string const& name) { return n > 0 ? std::to_string(n) + name : std::string(); };
+    return text(pi, "pi") + text(K, "K") + text(eta, "eta") + text(other, "X");
+}
+
+// fractions of the contents of the hadrons of l- u dbar, or of its conjugate from Nbar
+std::map<std::string, double> composition(int id, double m_N, int events, int sign = 1) {
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    hnl::set_pythia_quiet(pythia);
+    for (auto line : {"Print:quiet = on", "ProcessLevel:all = off", "ResonanceWidths:minWidth = 1E-30", "Random:setSeed = on", "Random:seed = 5"}) pythia.readString(line);
+    pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, hnl::neutrino_coupling(1e-6), m_N, id, false));
+    pythia.setDecayPtr(std::make_shared<hnl::MesonDecays>(pythia, std::vector<int>{}));
+    REQUIRE(pythia.init());
+    for (auto& [code, particle] : pythia.particleData) if (!hnl::is_heavy_neutral_lepton(std::abs(code))) particle->setMayDecay(false);
+    hnl::for_each(*pythia.particleData.particleDataEntryPtr(id), [&](Pythia8::DecayChannel& channel) {
+        bool on = channel.multiplicity() == 3 && hnl::is_up_down({channel.product(0), channel.product(1), channel.product(2)});
+        channel.onMode(on ? 1 : 0);
+    });
+    std::map<std::string, double> result;
+    for (int event = 0; event < events; ++event) {
+        pythia.event.reset();
+        pythia.event.append(sign * id, 1, 0, 0, 0., 0., 0., m_N, m_N);
+        REQUIRE(pythia.next());
+        std::vector<int> hadrons;
+        double charge = 0.;
+        for (int daughter : pythia.event[1].daughterList()) if (pythia.event[daughter].isHadron()) {
+            hadrons.push_back(pythia.event[daughter].id());
+            charge += pythia.event[daughter].charge();
+        }
+        CHECK_THAT(charge, WithinAbs(sign, 1e-9));
+        result[content(hadrons)] += 1. / events;
+    }
+    return result;
+}
+
+}
+
+TEST_CASE("the hadrons of l u dbar at m_N = m_tau have the composition of tau decays", "[multi_hadrons]") {
+    // tau branching ratios [%] of PDG 2025: 4 pi (omega pi 1.95, others 2.74, pi 3 pi0 1.04), K K, K K pi, eta pi pi0, 5 pi
+    std::map<std::string, double> const measured{{"4pi", 5.73}, {"2K", 0.149}, {"1pi2K", 0.449}, {"2pi1eta", 0.139}, {"5pi", 0.70}};
+    double sum = 0.;
+    for (auto const& [state, ratio] : measured) sum += ratio;
+    auto found = composition(hnl::pdg::N_e, 1.77693, 40000);
+    for (auto const& [state, ratio] : measured) {
+        INFO(state << " " << found[state] << ", in tau decays " << ratio / sum);
+        CHECK_THAT(found[state], WithinAbs(ratio / sum, 0.015));
+    }
+}
+
+TEST_CASE("the hadrons of l u dbar contain no state of the one-meson channels or forbidden by G parity", "[multi_hadrons]") {
+    for (double m_N : {1.3, 2., 3., 5.}) for (int sign : {1, -1}) {
+        INFO("m_N = " << m_N << ", sign " << sign);
+        auto found = composition(hnl::pdg::N_mu, m_N, 5000, sign);
+        for (auto state : {"1pi", "2pi", "3pi", "1pi1eta", "1pi1X"}) {
+            INFO(state);
+            CHECK(found.count(state) == 0);
+        }
+        CHECK(found["4pi"] > 0.05);
+    }
+}
+
+TEST_CASE("states of a u dbar string that belong to the rest", "[multi_hadrons]") {
+    using hnl::string_state_allowed;
+    CHECK(!string_state_allowed({211, 111}));
+    CHECK(!string_state_allowed({213, 111})); // 3 pi
+    CHECK(!string_state_allowed({211, 221}));
+    CHECK(!string_state_allowed({211, 331}));
+    CHECK(!string_state_allowed({211, 331, 22}));
+    CHECK(!string_state_allowed({211, 111, 11, -11, 22})); // photon -> e+ e- of the shower
+    CHECK(!string_state_allowed({223, 211})); // 4 pi
+    CHECK(!string_state_allowed({213, 221}));
+    CHECK(!string_state_allowed({321, -311}));
+    CHECK(!string_state_allowed({323, -311}));
+    CHECK(string_state_allowed({213, 223})); // 5 pi
+    CHECK(string_state_allowed({213, 331}));
+    CHECK(string_state_allowed({323, -313}));
+    CHECK(string_state_allowed({2212, -2112}));
+}
+
+TEST_CASE("multi-hadron probabilities and spectral function are continuous and normalised", "[multi_hadrons]") {
+    for (double W = 0.8; W < 10.; W += 0.01) {
+        INFO("W = " << W);
+        auto probabilities = hnl::multi_hadron_probabilities(W);
+        CHECK_THAT(std::accumulate(probabilities.begin(), probabilities.end(), 0.), WithinAbs(1., 1e-12));
+        CHECK(*std::min_element(probabilities.begin(), probabilities.end()) >= 0.);
+        CHECK(hnl::multi_hadron_spectral_function(W) <= hnl::multi_hadron_maximum(W));
+        CHECK(hnl::multi_hadron_spectral_function(W) > 0.);
+    }
+    auto below = hnl::multi_hadron_probabilities(hnl::tau_data_limit - 1e-9), above = hnl::multi_hadron_probabilities(hnl::tau_data_limit + 1e-9);
+    for (std::size_t group = 0; group < below.size(); ++group) CHECK_THAT(above[group], WithinAbs(below[group], 1e-6));
+}
+
+TEST_CASE("the multi-hadron spectral functions agree with ALEPH and the four pions with e+ e- data", "[multi_hadrons]") {
+    // ALEPH 2013 (arXiv:1312.1501), v + a = 1 for free quarks: 4 pi, and v + a without 2 pi, 3 pi and 4 pi
+    for (auto [W, four_pions, others] : std::vector<std::array<double, 3>>{{1.299, 0.247, 0.049}, {1.405, 0.410, 0.140}, {1.500, 0.612, 0.278}, {1.581, 0.584, 0.335}, {1.643, 0.546, 0.377}}) {
+        double sum = hnl::multi_hadron_spectral_function(W), found = hnl::multi_hadron_probabilities(W)[0] * sum;
+        INFO("W = " << W << ": 4 pi " << found << ", others " << sum - found);
+        CHECK_THAT(found, WithinAbs(four_pions, 0.25 * four_pions));
+        CHECK_THAT(sum - found, WithinAbs(others, 0.3 * others));
+    }
+    // e+ e- -> 2 pi+ 2 pi- and pi+ pi- 2 pi0 of BaBar by isospin; the normalisation to tau decays is 1.0 - 1.2 times higher
+    for (auto [W, four_pions] : std::vector<std::array<double, 2>>{{2., 0.224}, {2.4, 0.132}, {2.8, 0.077}, {3.5, 0.037}, {4.4, 0.014}}) {
+        double ratio = hnl::multi_hadron_probabilities(W)[0] * hnl::multi_hadron_spectral_function(W) / four_pions;
+        INFO("W = " << W << ": " << ratio);
+        CHECK(ratio > 0.8);
+        CHECK(ratio < 1.35);
+    }
+    // the power moves only K Kbar, K Kbar pi and eta pi pi0
+    auto slow = hnl::multi_hadron_probabilities(3., 2.), fast = hnl::multi_hadron_probabilities(3., 6.);
+    CHECK(slow[0] == fast[0]);
+    for (std::size_t group : {1, 2, 3}) CHECK(slow[group] > fast[group]);
+}
+
+TEST_CASE("multi-hadron states conserve four-momentum and are on shell", "[multi_hadrons]") {
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    pythia.rndm.init(3);
+    for (double W : {1.2, 1.65, 3.}) for (int group = 0; group < 5; ++group) for (int tries = 0; tries < 200; ++tries) {
+        INFO("W = " << W << ", group " << group);
+        auto hadrons = hnl::multi_hadrons(pythia.particleData, pythia.rndm, hnl::MultiHadrons(group), W, 1);
+        REQUIRE((!hadrons.ids.empty() || W < 1.65));
+        if (hadrons.ids.empty()) continue;
+        Pythia8::Vec4 sum;
+        for (std::size_t pos = 0; pos < hadrons.ids.size(); ++pos) {
+            sum += hadrons.momenta[pos];
+            CHECK_THAT(hadrons.momenta[pos].mCalc(), WithinAbs(hadrons.masses[pos], 1e-6));
+        }
+        CHECK_THAT(sum.e(), WithinAbs(W, 1e-9));
+        CHECK(sum.pAbs() < 1e-9);
+    }
+}

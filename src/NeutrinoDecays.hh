@@ -110,6 +110,10 @@ double two_hadron_threshold(Pythia8::ParticleData& particle_data, int quark, int
 // start below it, and the pair keeps the constituent masses as lower end.
 double quark_pair_threshold(Pythia8::ParticleData& particle_data, int quark, int antiquark);
 
+// whether the products are those of l- u dbar (products dbar u l-) or its conjugate, whose hadrons follow tau decays
+// (MultiHadrons.hh)
+bool is_up_down(std::vector<int> const& ids);
+
 // Decay products as Pythia's DecayHandler::chainDecay() takes them, without the decaying particle: ids, masses, momenta
 // and the mother of each, 0 for the decaying particle and k for the k-th product (counted from 1), so that a product can
 // decay in turn (e.g. N -> l rho, rho -> pi pi with the correlations of the whole chain)
@@ -151,7 +155,8 @@ std::vector<Pythia8::Vec4> currents(Pythia8::ParticleData& particle_data, Produc
 // Quarks: l- U Dbar as l- nu_l' l'+ and nu q qbar as nu l l through the Z alone, with the chiral couplings of the quark;
 // MesonDecays fragments them. These channels are the remainders of NeutrinoResonance, the inclusive widths minus the
 // one-meson channels, so their quark pair is a system of at least two hadrons: its mass is generated from
-// quark_pair_threshold() on (Pythia's constituent masses otherwise), with the matrix element above it.
+// quark_pair_threshold() on (Pythia's constituent masses otherwise), with the matrix element above it. The mass of u dbar
+// follows the hadrons of tau decays instead (MultiHadrons.hh).
 //
 // The three-lepton channels are the four-fermion interactions of the HNL below the W and Z masses. N -> nu_alpha f fbar
 // (f = l_beta, nu_beta) is the Z exchange and, for f = l_alpha, the W exchange, Fierz rearranged (coefficient +1 for

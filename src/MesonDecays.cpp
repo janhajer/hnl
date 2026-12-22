@@ -7,6 +7,7 @@
 #include "Pythia8/Pythia.h"
 
 #include "MesonDecays.hh"
+#include "MultiHadrons.hh"
 #include "ExcitedCharm.hh"
 #include "BaryonDecays.hh"
 #include "FormFactors.hh"
@@ -155,6 +156,8 @@ bool MesonDecays::chainDecay(std::vector<int>& ids, std::vector<int>& mothers, s
 // of the HNL. The pair has at least the mass of two hadrons (NeutrinoDecays::three_body()); there is no other hadron to
 // take the recoil of a lighter system, which the mini-string fragmentation would turn into a single meson. The second
 // Pythia gets the hadron masses and widths of this one, with which that mass is computed.
+// u dbar has the composition of tau decays (MultiHadrons.hh): the group of hadrons is drawn first; the rest above 1.65 GeV comes
+// from the string, fragmented until it is none of the other groups or of the one-meson channels.
 bool MesonDecays::hadronise(Products& products, double m_N) {
     if (!hadroniser) {
         hadroniser = std::make_unique<Pythia8::Pythia>(xml_dir(), false);
@@ -182,17 +185,7 @@ bool MesonDecays::hadronise(Products& products, double m_N) {
     int quark = -1, antiquark = -1;
     for (std::size_t pos = 0; pos < products.ids.size(); ++pos) if (is_quark(std::abs(products.ids[pos]))) (products.ids[pos] > 0 ? quark : antiquark) = pos;
     if (quark < 0 || antiquark < 0) return false;
-    auto& event = hadroniser->event;
-    event.reset();
-    event.append(products.ids[quark], 23, 101, 0, products.momenta[quark], products.masses[quark]);
-    event.append(products.ids[antiquark], 23, 0, 101, products.momenta[antiquark], products.masses[antiquark]);
-    event[1].scale(m_N);
-    event[2].scale(m_N);
     auto pair = products.momenta[quark] + products.momenta[antiquark];
-    event[0].p(pair); // the system, against which Pythia checks energy and momentum
-    event[0].m(pair.mCalc());
-    if (settings->flag("ParticleDecays:FSRinDecays")) hadroniser->forceTimeShower(1, 2, m_N);
-    if (!hadroniser->forceHadronLevel(false)) return false;
     Products result;
     for (std::size_t pos = 0; pos < products.ids.size(); ++pos) if (!is_quark(std::abs(products.ids[pos]))) {
         result.ids.push_back(products.ids[pos]);
@@ -200,12 +193,54 @@ bool MesonDecays::hadronise(Products& products, double m_N) {
         result.masses.push_back(products.masses[pos]);
         result.momenta.push_back(products.momenta[pos]);
     }
-    for (int line = 0; line < event.size(); ++line) if (event[line].isFinal()) {
-        result.ids.push_back(event[line].id());
+    auto add = [&](int id, double mass, Pythia8::Vec4 const& momentum) {
+        result.ids.push_back(id);
         result.mothers.push_back(0);
-        result.masses.push_back(event[line].m());
-        result.momenta.push_back(event[line].p());
+        result.masses.push_back(mass);
+        result.momenta.push_back(momentum);
+    };
+    auto add_group = [&](MultiHadrons group) {
+        double W = pair.mCalc();
+        auto hadrons = multi_hadrons(*particle_data, *rndm, group, W, is_up_type(products.ids[quark]) ? 1 : -1);
+        for (std::size_t pos = 0; pos < hadrons.ids.size(); ++pos) {
+            hadrons.momenta[pos].bst(pair, W);
+            add(hadrons.ids[pos], hadrons.masses[pos], hadrons.momenta[pos]);
+        }
+        products = result;
+        return !hadrons.ids.empty();
+    };
+    bool up_down = is_up_down(products.ids);
+    if (up_down) {
+        auto probabilities = multi_hadron_probabilities(pair.mCalc(), multi_hadron_power);
+        int group = rndm->pick(probabilities);
+        if (MultiHadrons(group) != MultiHadrons::rest || pair.mCalc() <= tau_data_limit) return add_group(MultiHadrons(group));
     }
+    auto& event = hadroniser->event;
+    auto fragment = [&] {
+        event.reset();
+        event.append(products.ids[quark], 23, 101, 0, products.momenta[quark], products.masses[quark]);
+        event.append(products.ids[antiquark], 23, 0, 101, products.momenta[antiquark], products.masses[antiquark]);
+        event[1].scale(m_N);
+        event[2].scale(m_N);
+        event[0].p(pair); // the system, against which Pythia checks energy and momentum
+        event[0].m(pair.mCalc());
+        if (settings->flag("ParticleDecays:FSRinDecays")) hadroniser->forceTimeShower(1, 2, m_N);
+        return hadroniser->forceHadronLevel(false);
+    };
+    // baryons only from the first string: a baryon pair is one of the few light states allowed, and trying again until there is
+    // one that is allowed would give several times as many as Pythia
+    auto allowed = [&](bool baryons) {
+        std::vector<int> hadrons;
+        for (int line = 0; line < event.size(); ++line) if (event[line].isFinal()) {
+            if (!baryons && particle_data->isBaryon(event[line].id())) return false;
+            hadrons.push_back(event[line].id());
+        }
+        return string_state_allowed(hadrons);
+    };
+    bool success = false;
+    for (int tries = 0; tries < (up_down ? 2000 : 1) && !success; ++tries) success = fragment() && (!up_down || allowed(tries == 0));
+    if (!success) return up_down && add_group(MultiHadrons::rest);
+    for (int line = 0; line < event.size(); ++line) if (event[line].isFinal()) add(event[line].id(), event[line].m(), event[line].p());
     products = result;
     return true;
 }

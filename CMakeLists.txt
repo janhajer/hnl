@@ -34,7 +34,7 @@ message(STATUS "Pythia: ${PYTHIA8_LIBRARY}, data: ${PYTHIA8_XMLDOC}")
 find_package(Boost REQUIRED CONFIG)
 
 # lib
-add_library(hnl STATIC src/Resonance.cpp src/ResonanceWidths.cpp src/ThreeBodyWidth.cpp src/FormFactors.cpp src/MesonDecays.cpp src/NeutrinoDecays.cpp src/BaryonDecays.cpp src/ExcitedCharm.cpp src/TauResonance.cpp src/DataWeights.cpp src/branching_ratios.cpp)
+add_library(hnl STATIC src/Resonance.cpp src/ResonanceWidths.cpp src/ThreeBodyWidth.cpp src/FormFactors.cpp src/MesonDecays.cpp src/NeutrinoDecays.cpp src/MultiHadrons.cpp src/BaryonDecays.cpp src/ExcitedCharm.cpp src/TauResonance.cpp src/DataWeights.cpp src/branching_ratios.cpp)
 target_include_directories(hnl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src" "${PYTHIA8_INCLUDE_DIR}")
 target_compile_definitions(hnl PUBLIC PYTHIA8_XMLDOC="${PYTHIA8_XMLDOC}")
 target_link_libraries(hnl PUBLIC "${PYTHIA8_LIBRARY}" Boost::headers ${CMAKE_DL_LIBS})
@@ -66,7 +66,7 @@ if(BUILD_TESTING)
         FetchContent_MakeAvailable(Catch2)
         list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     endif()
-    add_executable(tests tests/form_factors.cpp tests/widths.cpp tests/tau.cpp tests/mixing.cpp tests/data_weights.cpp tests/invariants.cpp tests/spin.cpp tests/quarks.cpp)
+    add_executable(tests tests/form_factors.cpp tests/widths.cpp tests/tau.cpp tests/mixing.cpp tests/data_weights.cpp tests/invariants.cpp tests/spin.cpp tests/quarks.cpp tests/multi_hadrons.cpp)
     target_link_libraries(tests hnl Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(tests PROPERTIES ENVIRONMENT "HNL_FATAL_WARNINGS=1") # any hnl::warn() fails the test
