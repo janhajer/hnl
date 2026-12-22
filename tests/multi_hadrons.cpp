@@ -7,6 +7,8 @@
 #include <memory>
 #include <numeric>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -42,8 +44,9 @@ std::string content(std::vector<int> const& hadrons) {
     return text(pi, "pi") + text(K, "K") + text(eta, "eta") + text(other, "X");
 }
 
-// fractions of the contents of the hadrons of l- u dbar, or of its conjugate from Nbar, or of a neutral current
-std::map<std::string, double> composition(int id, double m_N, int events, int sign = 1, hnl::Current current = hnl::Current::charged) {
+// fractions of the contents of the hadrons of l- u dbar, or of its conjugate from Nbar, or of a neutral current; decays: mass and
+// content of each
+std::map<std::string, double> composition(int id, double m_N, int events, int sign = 1, hnl::Current current = hnl::Current::charged, std::vector<std::pair<double, std::string>>* decays = nullptr) {
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     hnl::set_pythia_quiet(pythia);
     for (auto line : {"Print:quiet = on", "ProcessLevel:all = off", "ResonanceWidths:minWidth = 1E-30", "Random:setSeed = on", "Random:seed = 5"}) pythia.readString(line);
@@ -62,12 +65,16 @@ std::map<std::string, double> composition(int id, double m_N, int events, int si
         REQUIRE(pythia.next());
         std::vector<int> hadrons;
         double charge = 0.;
-        for (int daughter : pythia.event[1].daughterList()) if (pythia.event[daughter].isHadron()) {
+        Pythia8::Vec4 system;
+        for (int daughter : pythia.event[1].daughterList()) if (!hnl::is_lepton(pythia.event[daughter].idAbs())) {
+            system += pythia.event[daughter].p(); // with photons of the shower
+            if (!pythia.event[daughter].isHadron()) continue;
             hadrons.push_back(pythia.event[daughter].id());
             charge += pythia.event[daughter].charge();
         }
         CHECK_THAT(charge, WithinAbs(current == hnl::Current::charged ? sign : 0, 1e-9));
         result[content(hadrons)] += 1. / events;
+        if (decays) decays->emplace_back(system.mCalc(), content(hadrons));
     }
     return result;
 }
@@ -285,6 +292,35 @@ TEST_CASE("the width of the neutral remainder opens smoothly and joins the quark
             CHECK(width < last[current] + 0.025); // the strange one jumped by 0.14 at 1.5 GeV
             if (m_N < 2.) CHECK_THAT(width, WithinAbs(hnl::multi_hadron_width(m_N, 0., current), 1e-3 * width));
             last[current] = width;
+        }
+    }
+}
+
+TEST_CASE("the generated hadrons of nu q qbar have the mass spectrum and the groups of the spectral functions", "[multi_hadrons]") {
+    double const m_N = 2.9;
+    for (auto [current, state, group] : std::vector<std::tuple<hnl::Current, std::string, std::size_t>>{{hnl::Current::light, "4pi", 0}, {hnl::Current::strange, "1pi2K", 2}}) {
+        std::vector<std::pair<double, std::string>> decays;
+        int const events = 40000;
+        composition(hnl::pdg::N_mu, m_N, events, 1, current, &decays);
+        std::vector<double> const edges{hnl::multi_hadron_threshold(current), 1.3, 1.4, 1.45, 1.55, 1.65, 1.8, 2., 2.3, m_N};
+        std::size_t const bins = edges.size() - 1;
+        std::vector<double> expected(bins), of_group(bins), found(bins), found_group(bins);
+        double sum = 0., step = 1e-3;
+        for (std::size_t bin = 0; bin < bins; ++bin) for (double W = edges[bin] + step / 2.; W < edges[bin + 1]; W += step) {
+            double x = W * W / (m_N * m_N), weight = (1. - x) * (1. - x) * (1. + 2. * x) * W * hnl::multi_hadron_spectral_function(W, current);
+            sum += weight;
+            expected[bin] += weight;
+            of_group[bin] += weight * hnl::multi_hadron_probabilities(W, 4., current)[group];
+        }
+        for (auto const& [W, content] : decays) for (std::size_t bin = 0; bin < bins; ++bin) if (W >= edges[bin] && W < edges[bin + 1]) {
+            found[bin] += 1.;
+            if (content == state) found_group[bin] += 1.;
+        }
+        for (std::size_t bin = 0; bin < bins; ++bin) {
+            INFO("current " << int(current) << ", W = " << edges[bin] << " - " << edges[bin + 1]);
+            double all = expected[bin] / sum * events, part = of_group[bin] / sum * events;
+            CHECK_THAT(found[bin], WithinAbs(all, 5. * std::sqrt(all) + 0.01 * all));
+            CHECK_THAT(found_group[bin], WithinAbs(part, 5. * std::sqrt(part) + 0.01 * part));
         }
     }
 }
