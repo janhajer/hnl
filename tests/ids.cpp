@@ -11,6 +11,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "Pythia8/Pythia.h"
+
+#include "pythia.hh"
+
 namespace {
 
 std::string read(std::filesystem::path const& path) {
@@ -64,6 +68,14 @@ TEST_CASE("particles are named by the pdg enum, not by their numbers", "[ids]") 
     auto const known = names(read(root / "src" / "id.hh"));
     REQUIRE(known.size() > 50);
     REQUIRE(known.at("211") == "pi_plus");
+    Pythia8::Pythia pythia(hnl::xml_dir(), false);
+    auto& data = pythia.particleData;
+    // the hadrons and diquarks of Pythia that are not in the enum
+    auto missing = [&](std::string const& integer) {
+        if (integer.size() < 3 || integer.size() > 9) return false;
+        int id = std::stoi(integer);
+        return data.isParticle(id) && (data.isHadron(id) || data.isDiquark(id));
+    };
     int files = 0;
     for (auto folder : {"src", "apps", "tests"}) for (auto const& item : std::filesystem::recursive_directory_iterator(root / folder)) {
         auto const& path = item.path();
@@ -74,6 +86,7 @@ TEST_CASE("particles are named by the pdg enum, not by their numbers", "[ids]") 
         for (int number = 1; std::getline(lines, line); ++number) for (auto const& integer : integers(line)) {
             auto name = known.find(integer);
             if (name != known.end()) FAIL_CHECK(path.string() << ":" << number << ": use pdg::" << name->second << " instead of " << integer);
+            else if (missing(integer)) FAIL_CHECK(path.string() << ":" << number << ": " << integer << " is " << data.name(std::stoi(integer)) << ", add it to the pdg enum");
         }
     }
     CHECK(files > 20);
