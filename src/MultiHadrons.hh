@@ -15,7 +15,8 @@ namespace hnl {
 // tau decays, which are made by the same current. Pythia's string fragmentation, tuned at LEP, does not describe a system of
 // a few GeV: at m_N = m_tau half of it was pi pi0, which is the l rho channel already, an eighth eta pi, forbidden by G parity,
 // and a tenth 4 pi, which are four fifths of these tau decays (PDG 2025). See also arXiv:2609.07189 and arXiv:2609.16104.
-// Only the composition: the width of the channel stays the remainder of NeutrinoResonance.
+// The width of the channel (NeutrinoResonance::remainder_charged()) follows from the same spectral function up to m_N - m_l =
+// 2 GeV and is the quarks minus the one-meson channels from 2.2 GeV.
 //
 // Spectral function of these states over that of free massless quarks, v + a = 1:
 // - up to W = 1.65 GeV a sum over 4 pi, K Kbar, K Kbar pi, eta pi pi0 and 5 pi, each normalised to its branching ratio in tau
@@ -32,6 +33,14 @@ double multi_hadron_spectral_function(double W);
 // lowest mass [GeV] with multi_hadron_spectral_function() > 0, and its largest value up to W
 double const multi_hadron_threshold = 0.70;
 double multi_hadron_maximum(double W);
+
+// width of N -> l- + these hadrons over that of N -> l- u dbar with free massless quarks (and massless l), G_F^2 m_N^5 |V_ud U|^2
+// / (64 pi^3): the integral over W of the spectral function
+double multi_hadron_width(double m_N, double m_l);
+
+// range of the largest W, m_N - m_l [GeV], in which the width goes over from multi_hadron_width() to the quarks minus the
+// one-meson channels: they agree there to 4 %, but below the quarks say nothing about the few open channels
+double const spectral_width_until = 2., quark_width_from = 2.2;
 
 enum class MultiHadrons { four_pions, two_kaons, two_kaons_pion, eta_two_pions, rest };
 

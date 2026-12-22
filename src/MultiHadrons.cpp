@@ -193,6 +193,18 @@ double multi_hadron_maximum(double W) {
     return 1.02 * running[std::min<std::size_t>((W - multi_hadron_threshold) / .005 + 1, running.size() - 1)];
 }
 
+double multi_hadron_width(double m_N, double m_l) {
+    double range = m_N - m_l - multi_hadron_threshold, x_l = sqr(m_l / m_N), sum = 0.;
+    if (range <= 0.) return 0.;
+    int const steps = 1000;
+    for (int step = 0; step < steps; ++step) {
+        double W = multi_hadron_threshold + range * (step + .5) / steps, x = sqr(W / m_N);
+        double kinematics = 2. * std::sqrt(std::max(0., kallen(1., x, x_l))) * (sqr(1. - x_l) + x * (1. + x_l) - 2. * sqr(x));
+        sum += kinematics * multi_hadron_spectral_function(W) * 2. * W / sqr(m_N);
+    }
+    return sum * range / steps;
+}
+
 std::vector<double> multi_hadron_probabilities(double W, double power) {
     double sum = multi_hadron_spectral_function(W);
     std::vector<double> result(groups);

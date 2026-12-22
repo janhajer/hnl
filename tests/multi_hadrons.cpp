@@ -150,6 +150,31 @@ TEST_CASE("the multi-hadron spectral functions agree with ALEPH and the four pio
     for (std::size_t group : {1, 2, 3}) CHECK(slow[group] > fast[group]);
 }
 
+TEST_CASE("the width of the multi-hadron states is that of tau decays and joins the quarks minus the one-meson channels", "[multi_hadrons]") {
+    // massless lepton at m_tau: the PDG branching ratios of 4 pi, K K, K K pi, eta pi pi0 and 5 pi over 3 S_EW |V_ud|^2 BR(e nu nu)
+    CHECK_THAT(hnl::multi_hadron_width(1.77693, 0.), WithinAbs(0.0717 / (3. * 1.02 * 0.9743 * 0.9743 * 0.1782), 0.03 * 0.139));
+    // N -> l u dbar over N -> l pi: no jump in m_N, e.g. where the quarks minus mesons became negative or had an excess (1.3 GeV)
+    for (auto [id, m_l] : std::vector<std::pair<int, double>>{{hnl::pdg::N_e, 0.000511}, {hnl::pdg::N_mu, 0.10566}, {hnl::pdg::N_tau, 1.77693}}) {
+        double last = 0.;
+        for (double W = 1.05; W < 2.6; W += 0.1) {
+            Pythia8::Pythia pythia(hnl::xml_dir(), false);
+            hnl::set_pythia_quiet(pythia);
+            for (auto line : {"Print:quiet = on", "ProcessLevel:all = off", "ResonanceWidths:minWidth = 1E-30"}) pythia.readString(line);
+            double m_N = m_l + W;
+            pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, hnl::neutrino_coupling(1e-6), m_N, id, false));
+            REQUIRE(pythia.init());
+            double quarks = 0., pion = 0.;
+            hnl::for_each(*pythia.particleData.particleDataEntryPtr(id), [&](Pythia8::DecayChannel const& channel) {
+                if (channel.multiplicity() == 3 && hnl::is_up_down({channel.product(0), channel.product(1), channel.product(2)})) quarks += channel.bRatio();
+                if (channel.multiplicity() == 2 && (std::abs(channel.product(0)) == 211 || std::abs(channel.product(1)) == 211)) pion += channel.bRatio();
+            });
+            INFO("HNL " << id << ", m_N = " << m_N << ": " << quarks / pion << " after " << last);
+            CHECK(quarks / pion > last);
+            last = quarks / pion;
+        }
+    }
+}
+
 TEST_CASE("multi-hadron states conserve four-momentum and are on shell", "[multi_hadrons]") {
     Pythia8::Pythia pythia(hnl::xml_dir(), false);
     pythia.rndm.init(3);
