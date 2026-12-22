@@ -31,13 +31,13 @@ namespace {
 std::string content(std::vector<int> const& hadrons) {
     int pi = 0, K = 0, eta = 0, other = 0;
     for (int id : hadrons) switch (std::abs(id)) {
-        case 111 : case 211 : pi += 1; break;
-        case 113 : case 213 : pi += 2; break;
-        case 223 : pi += 3; break;
-        case 311 : case 321 : case 130 : case 310 : K += 1; break;
-        case 313 : case 323 : K += 1; pi += 1; break;
-        case 333 : K += 2; break;
-        case 221 : eta += 1; break;
+        case hnl::pdg::pi_0 : case hnl::pdg::pi_plus : pi += 1; break;
+        case hnl::pdg::rho_0 : case hnl::pdg::rho_plus : pi += 2; break;
+        case hnl::pdg::omega : pi += 3; break;
+        case hnl::pdg::K_0 : case hnl::pdg::K_plus : case hnl::pdg::K_L : case hnl::pdg::K_S : K += 1; break;
+        case hnl::pdg::K_star_0 : case hnl::pdg::K_star_plus : K += 1; pi += 1; break;
+        case hnl::pdg::phi : K += 2; break;
+        case hnl::pdg::eta : eta += 1; break;
         default : other += 1;
     }
     auto text = [](int n, std::string const& name) { return n > 0 ? std::to_string(n) + name : std::string(); };
@@ -106,21 +106,22 @@ TEST_CASE("the hadrons of l u dbar contain no state of the one-meson channels or
 }
 
 TEST_CASE("states of a u dbar string that belong to the rest", "[multi_hadrons]") {
+    using namespace hnl::pdg;
     using hnl::string_state_allowed;
-    CHECK(!string_state_allowed({211, 111}));
-    CHECK(!string_state_allowed({213, 111})); // 3 pi
-    CHECK(!string_state_allowed({211, 221}));
-    CHECK(!string_state_allowed({211, 331}));
-    CHECK(!string_state_allowed({211, 331, 22}));
-    CHECK(!string_state_allowed({211, 111, 11, -11, 22})); // photon -> e+ e- of the shower
-    CHECK(!string_state_allowed({223, 211})); // 4 pi
-    CHECK(!string_state_allowed({213, 221}));
-    CHECK(!string_state_allowed({321, -311}));
-    CHECK(!string_state_allowed({323, -311}));
-    CHECK(string_state_allowed({213, 223})); // 5 pi
-    CHECK(string_state_allowed({213, 331}));
-    CHECK(string_state_allowed({323, -313}));
-    CHECK(string_state_allowed({2212, -2112}));
+    CHECK(!string_state_allowed({pi_plus, pi_0}));
+    CHECK(!string_state_allowed({rho_plus, pi_0})); // 3 pi
+    CHECK(!string_state_allowed({pi_plus, eta}));
+    CHECK(!string_state_allowed({pi_plus, eta_prime}));
+    CHECK(!string_state_allowed({pi_plus, eta_prime, photon}));
+    CHECK(!string_state_allowed({pi_plus, pi_0, electron, -electron, photon})); // photon -> e+ e- of the shower
+    CHECK(!string_state_allowed({omega, pi_plus})); // 4 pi
+    CHECK(!string_state_allowed({rho_plus, eta}));
+    CHECK(!string_state_allowed({K_plus, -K_0}));
+    CHECK(!string_state_allowed({K_star_plus, -K_0}));
+    CHECK(string_state_allowed({rho_plus, omega})); // 5 pi
+    CHECK(string_state_allowed({rho_plus, eta_prime}));
+    CHECK(string_state_allowed({K_star_plus, -K_star_0}));
+    CHECK(string_state_allowed({proton, -neutron}));
 }
 
 TEST_CASE("multi-hadron probabilities and spectral function are continuous and normalised", "[multi_hadrons]") {
@@ -173,7 +174,7 @@ TEST_CASE("the width of the multi-hadron states is that of tau decays and joins 
             double quarks = 0., pion = 0.;
             hnl::for_each(*pythia.particleData.particleDataEntryPtr(id), [&](Pythia8::DecayChannel const& channel) {
                 if (channel.multiplicity() == 3 && hnl::is_up_down({channel.product(0), channel.product(1), channel.product(2)})) quarks += channel.bRatio();
-                if (channel.multiplicity() == 2 && (std::abs(channel.product(0)) == 211 || std::abs(channel.product(1)) == 211)) pion += channel.bRatio();
+                if (channel.multiplicity() == 2 && (std::abs(channel.product(0)) == hnl::pdg::pi_plus || std::abs(channel.product(1)) == hnl::pdg::pi_plus)) pion += channel.bRatio();
             });
             INFO("HNL " << id << ", m_N = " << m_N << ": " << quarks / pion << " after " << last);
             CHECK(quarks / pion > last);
@@ -250,21 +251,22 @@ TEST_CASE("the hadrons of nu q qbar contain no state of the one-meson channels o
 }
 
 TEST_CASE("states of a neutral string that belong to the rest", "[multi_hadrons]") {
+    using namespace hnl::pdg;
     using hnl::string_state_allowed;
     auto const light = hnl::Current::light, strange = hnl::Current::strange;
-    CHECK(!string_state_allowed({111, 111}, light));
-    CHECK(!string_state_allowed({221, 331}, light));
-    CHECK(!string_state_allowed({223, 111}, light)); // 4 pi
-    CHECK(!string_state_allowed({223, 221}, light)); // isospin 0
-    CHECK(!string_state_allowed({223, 223}, light));
-    CHECK(string_state_allowed({223, 113}, light));
-    CHECK(string_state_allowed({323, -323}, light));
-    CHECK(!string_state_allowed({333, 221}, strange)); // its own group
-    CHECK(!string_state_allowed({333, 111}, strange));
-    CHECK(!string_state_allowed({333, 113}, strange)); // isospin 1
-    CHECK(!string_state_allowed({321, -321}, strange));
-    CHECK(string_state_allowed({333, 211, -211}, strange));
-    CHECK(string_state_allowed({323, -321, 111}, strange));
+    CHECK(!string_state_allowed({pi_0, pi_0}, light));
+    CHECK(!string_state_allowed({eta, eta_prime}, light));
+    CHECK(!string_state_allowed({omega, pi_0}, light)); // 4 pi
+    CHECK(!string_state_allowed({omega, eta}, light)); // isospin 0
+    CHECK(!string_state_allowed({omega, omega}, light));
+    CHECK(string_state_allowed({omega, rho_0}, light));
+    CHECK(string_state_allowed({K_star_plus, -K_star_plus}, light));
+    CHECK(!string_state_allowed({phi, eta}, strange)); // its own group
+    CHECK(!string_state_allowed({phi, pi_0}, strange));
+    CHECK(!string_state_allowed({phi, rho_0}, strange)); // isospin 1
+    CHECK(!string_state_allowed({K_plus, -K_plus}, strange));
+    CHECK(string_state_allowed({phi, pi_plus, -pi_plus}, strange));
+    CHECK(string_state_allowed({K_star_plus, -K_plus, pi_0}, strange));
 }
 
 TEST_CASE("the width of the neutral remainder opens smoothly and joins the quarks minus the one-meson channels", "[multi_hadrons]") {

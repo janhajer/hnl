@@ -763,7 +763,7 @@ TEST_CASE("taus of Upsilon -> tau tau and of B -> tau nu gamma stay unpolarised"
     event.append(B_plus, -91, 0, 0, 2, 4, 0, 0, Pythia8::Vec4(0., 0., 0., m_B), m_B);
     event.append(-tau, 1, 1, 0, 0, 0, 0, 0, k_tau, m_tau);
     event.append(nu_tau, 1, 1, 0, 0, 0, 0, 0, k_nu, 0.);
-    event.append(22, 1, 1, 0, 0, 0, 0, 0, k_gamma, 0.);
+    event.append(photon, 1, 1, 0, 0, 0, 0, 0, k_gamma, 0.);
     CHECK(chain.decays->polarisation(event, 2).pAbs2() == 0.);
 }
 
@@ -957,7 +957,7 @@ TEST_CASE("tau -> N rho and N K* decay into the pair of the vector current with 
             CHECK_THAT((sum - tau_particle.p()).pAbs() + std::abs(sum.e() - tau_particle.e()), WithinAbs(0., 1e-9 * tau_particle.e()));
             auto pair = event[V_line].daughterList();
             REQUIRE(pair.size() == 2);
-            if (event[pair[0]].idAbs() == 22 || event[pair[1]].idAbs() == 22) continue; // V -> P gamma, 1e-3
+            if (event[pair[0]].idAbs() == photon || event[pair[1]].idAbs() == photon) continue; // V -> P gamma, 1e-3
             CHECK(event[pair[0]].statusAbs() == 93);
             auto in_tau = [&](Pythia8::Vec4 v) {
                 v.bstback(tau_particle.p(), tau_particle.m());
@@ -1174,7 +1174,7 @@ TEST_CASE("the quarks of N -> l U Dbar and nu q qbar follow the spin of the HNL 
     // charge conjugates (L = -1) the opposite way. The products of the HNL are the lepton and the hadrons of the
     // fragmentation of the quarks.
     double m_N = 2.5;
-    Chain chain(B_plus, {hnl_id, -muon}, m_N, true, {{-1, 2, muon}, {1, -2, -muon}, {nu_mu, 2, -2}, {-nu_mu, -2, 2}}, true, 13);
+    Chain chain(B_plus, {hnl_id, -muon}, m_N, true, {{-down, up, muon}, {down, -up, -muon}, {nu_mu, up, -up}, {-nu_mu, -up, up}}, true, 13);
     auto& data = chain.pythia.particleData;
     hnl::NeutrinoDecays decays(&data, &chain.pythia.rndm, &chain.pythia.coupSM);
     // the positron of N -> mu- e+ nu_e has alpha = 1 up to m_e^2 / E_e^2 (as in the test above): checks the integral
@@ -1232,15 +1232,15 @@ TEST_CASE("N -> nu q qbar has the chiral couplings of the Z", "[spin]") {
         hnl::NeutrinoDecays decays(&data, &chain.pythia.rndm, &chain.pythia.coupSM);
         std::map<int, double> ratio;
         hnl::for_each(*data.particleDataEntryPtr(hnl_id), [&](Pythia8::DecayChannel const& channel) {
-            if (products(channel) == std::multiset<int>{nu_mu, 2, -2}) ratio[2] = channel.bRatio();
-            if (products(channel) == std::multiset<int>{nu_mu, 1, -1}) ratio[1] = channel.bRatio();
+            if (products(channel) == std::multiset<int>{nu_mu, hnl::pdg::up, -hnl::pdg::up}) ratio[hnl::pdg::up] = channel.bRatio();
+            if (products(channel) == std::multiset<int>{nu_mu, hnl::pdg::down, -hnl::pdg::down}) ratio[hnl::pdg::down] = channel.bRatio();
         });
-        REQUIRE(ratio[1] > 0.);
+        REQUIRE(ratio[hnl::pdg::down] > 0.);
         double m_u = settings.parm("ParticleData:muRun"), m_d = settings.parm("ParticleData:mdRun");
-        double up = width(decays, hnl::NeutrinoChannel::neutral_quarks, {nu_mu, 2, -2}, {0., m_u, m_u}, m_N, 1.);
-        double down = width(decays, hnl::NeutrinoChannel::neutral_quarks, {nu_mu, 1, -1}, {0., m_d, m_d}, m_N, 1.);
+        double up = width(decays, hnl::NeutrinoChannel::neutral_quarks, {nu_mu, hnl::pdg::up, -hnl::pdg::up}, {0., m_u, m_u}, m_N, 1.);
+        double down = width(decays, hnl::NeutrinoChannel::neutral_quarks, {nu_mu, hnl::pdg::down, -hnl::pdg::down}, {0., m_d, m_d}, m_N, 1.);
         INFO("m_N = " << m_N);
-        CHECK_THAT(up / down, WithinAbs(ratio[2] / ratio[1], 1e-6 * ratio[2] / ratio[1]));
+        CHECK_THAT(up / down, WithinAbs(ratio[hnl::pdg::up] / ratio[hnl::pdg::down], 1e-6 * ratio[hnl::pdg::up] / ratio[hnl::pdg::down]));
     }
 }
 

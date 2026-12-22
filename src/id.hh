@@ -16,7 +16,7 @@ enum : int {
     // leptons (electron, muon and tau are the negatively charged ones)
     electron = 11, nu_e = 12, muon = 13, nu_mu = 14, tau = 15, nu_tau = 16,
     // gauge bosons
-    W_plus = 24,
+    photon = 22, W_plus = 24,
     // heavy neutral leptons, as in Pythia's nu_Re, nu_Rmu and nu_Rtau
     N_e = 9900012, N_mu = 9900014, N_tau = 9900016,
     // light pseudoscalar and vector mesons
@@ -34,7 +34,7 @@ enum : int {
     B_0 = 511, B_plus = 521, B_s = 531, B_c = 541, B_star_0 = 513, B_star_plus = 523, B_s_star = 533, B_c_star = 543,
     Upsilon = 553,
     // baryons
-    proton = 2212, Lambda = 3122,
+    proton = 2212, neutron = 2112, Lambda = 3122,
     Lambda_c = 4122, Xi_c_0 = 4132, Xi_c_plus = 4232, Omega_c = 4332,
     // the P-wave Lambda_c, J^P = 1/2- and 3/2- (Pythia's Lambda_c(2593) and Lambda_c(2625))
     Lambda_c_2595 = 14122, Lambda_c_2625 = 4124,

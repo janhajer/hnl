@@ -137,7 +137,7 @@ VectorDecay vector_decay(Pythia8::ParticleData& particle_data, std::vector<int> 
     if (products.size() != 2) return VectorDecay::unknown;
     int a = products[0], b = products[1];
     if (scalar(a) && scalar(b)) return VectorDecay::two_pseudoscalars;
-    if ((a == 22 && scalar(b)) || (b == 22 && scalar(a))) return VectorDecay::pseudoscalar_photon;
+    if ((a == pdg::photon && scalar(b)) || (b == pdg::photon && scalar(a))) return VectorDecay::pseudoscalar_photon;
     if (a == -b && is_lepton(std::abs(a)) && !is_light_neutrino(std::abs(a))) return VectorDecay::leptons;
     if ((is_spin_one(particle_data, a) && scalar(b)) || (is_spin_one(particle_data, b) && scalar(a))) return VectorDecay::vector_pseudoscalar;
     return VectorDecay::unknown;
@@ -186,7 +186,7 @@ std::vector<Pythia8::Vec4> currents(Pythia8::ParticleData& particle_data, Produc
     switch (vector_decay(particle_data, ids)) {
         case VectorDecay::two_pseudoscalars : return {transverse_current(products.momenta[children[0]], products.momenta[children[1]])};
         case VectorDecay::pseudoscalar_photon : { // [eps(V) p_V k eps(gamma)]: m_V |k| times the polarisations transverse to the photon
-            int photon = ids[0] == 22 ? children[0] : children[1];
+            int photon = ids[0] == pdg::photon ? children[0] : children[1];
             auto k = at_rest(photon);
             auto [e_1, e_2] = transverse_plane(k / k.pAbs());
             return {boosted(m * k.pAbs() * e_1), boosted(m * k.pAbs() * e_2)};

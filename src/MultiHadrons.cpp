@@ -6,6 +6,7 @@
 #include "Pythia8/ParticleData.h"
 
 #include "MultiHadrons.hh"
+#include "id.hh"
 #include "util/math.hh"
 
 namespace hnl {
@@ -161,56 +162,56 @@ struct State {
 // The neutral states: 4 pi from the vector current with the isospin relations of the tables, omega pi0 as omega pi- of tau decays; K* Kbar
 // equally in its four charge states; K_S K_L as the charge conjugation of the photon requires
 std::vector<State> neutral_states(MultiHadrons group, double W, Current current) {
-    int const pi = 211, pi0 = 111, rho = 213, rho0 = 113, omega = 223, eta = 221, phi = 333, K = 321, K0 = 311, K_S = 310, K_L = 130, K_star = 323, K_star0 = 313;
-    std::vector<int> const mixed{pi, -pi, pi0, pi0}, five{pi, pi, -pi, -pi, pi0};
+    using namespace pdg;
+    std::vector<int> const mixed{pi_plus, -pi_plus, pi_0, pi_0}, five{pi_plus, pi_plus, -pi_plus, -pi_plus, pi_0};
     switch (group) {
         case MultiHadrons::four_pions : {
             static double const charged = normalisation(br_omega_pi + br_3pi_pi0, pions), neutral = normalisation(br_pi_3pi0, neutral_pions);
             // v(2 pi+ 2 pi-) = 2 v(pi- 3 pi0), v(pi+ pi- 2 pi0) = v(pi- pi+ pi- pi0) - v(pi- 3 pi0)
             double with_omega = br_omega_pi / (br_omega_pi + br_3pi_pi0) * charged * pions(W);
             double others = std::max(0., charged * pions(W) - neutral * neutral_pions(W) - with_omega);
-            return {{{omega, pi0}, mixed, with_omega}, {{rho, -pi, pi0}, mixed, others / 2.}, {{-rho, pi, pi0}, mixed, others / 2.},
-                {{rho0, pi, -pi}, {pi, pi, -pi, -pi}, 2. * neutral * neutral_pions(W)}};
+            return {{{omega, pi_0}, mixed, with_omega}, {{rho_plus, -pi_plus, pi_0}, mixed, others / 2.}, {{-rho_plus, pi_plus, pi_0}, mixed, others / 2.},
+                {{rho_0, pi_plus, -pi_plus}, {pi_plus, pi_plus, -pi_plus, -pi_plus}, 2. * neutral * neutral_pions(W)}};
         }
-        case MultiHadrons::two_kaons : return {{{K, -K}, {K, -K}, 1.}, {{K_S, K_L}, {K_S, K_L}, 1.}};
+        case MultiHadrons::two_kaons : return {{{K_plus, -K_plus}, {K_plus, -K_plus}, 1.}, {{K_S, K_L}, {K_S, K_L}, 1.}};
         case MultiHadrons::two_kaons_pion : // K+ K- pi0 and K0 K0bar pi0 at a sixth, K0 K- pi+ and its conjugate at a third each
-            return {{{K_star, -K}, {-K0, K, -pi}, 1.}, {{-K_star, K}, {K0, -K, pi}, 1.}, {{K_star0, -K0}, {K, -K, pi0}, 1.}, {{-K_star0, K0}, {K0, -K0, pi0}, 1.}};
-        case MultiHadrons::eta_two_pions : return {{{eta, rho0}, {eta, pi, -pi}, 1.}};
+            return {{{K_star_plus, -K_plus}, {-K_0, K_plus, -pi_plus}, 1.}, {{-K_star_plus, K_plus}, {K_0, -K_plus, pi_plus}, 1.}, {{K_star_0, -K_0}, {K_plus, -K_plus, pi_0}, 1.}, {{-K_star_0, K_0}, {K_0, -K_0, pi_0}, 1.}};
+        case MultiHadrons::eta_two_pions : return {{{eta, rho_0}, {eta, pi_plus, -pi_plus}, 1.}};
         case MultiHadrons::phi_eta : return {{{phi, eta}, {phi, eta}, 1.}};
         case MultiHadrons::rest : break;
     }
     if (current == Current::strange) {
-        if (W <= tau_data_limit) return {{{phi, pi, -pi}, {phi, pi, -pi}, 2.}, {{phi, pi0, pi0}, {phi, pi0, pi0}, 1.}};
-        return {{{K_star0, -K, pi}, {K, -K, pi, -pi}, 1.}, {{-K_star0, K, -pi}, {K, -K, pi, -pi}, 1.}, {{K_star, -K0, -pi}, {K0, -K0, pi, -pi}, 1.},
-            {{-K_star, K0, pi}, {K0, -K0, pi, -pi}, 1.}, {{K_star, -K, pi0}, {K, -K, pi0, pi0}, .5}, {{-K_star, K, pi0}, {K, -K, pi0, pi0}, .5},
-            {{K_star0, -K0, pi0}, {K0, -K0, pi0, pi0}, .5}, {{-K_star0, K0, pi0}, {K0, -K0, pi0, pi0}, .5}};
+        if (W <= tau_data_limit) return {{{phi, pi_plus, -pi_plus}, {phi, pi_plus, -pi_plus}, 2.}, {{phi, pi_0, pi_0}, {phi, pi_0, pi_0}, 1.}};
+        return {{{K_star_0, -K_plus, pi_plus}, {K_plus, -K_plus, pi_plus, -pi_plus}, 1.}, {{-K_star_0, K_plus, -pi_plus}, {K_plus, -K_plus, pi_plus, -pi_plus}, 1.}, {{K_star_plus, -K_0, -pi_plus}, {K_0, -K_0, pi_plus, -pi_plus}, 1.},
+            {{-K_star_plus, K_0, pi_plus}, {K_0, -K_0, pi_plus, -pi_plus}, 1.}, {{K_star_plus, -K_plus, pi_0}, {K_plus, -K_plus, pi_0, pi_0}, .5}, {{-K_star_plus, K_plus, pi_0}, {K_plus, -K_plus, pi_0, pi_0}, .5},
+            {{K_star_0, -K_0, pi_0}, {K_0, -K_0, pi_0, pi_0}, .5}, {{-K_star_0, K_0, pi_0}, {K_0, -K_0, pi_0, pi_0}, .5}};
     }
     double without_omega = (br_3pi_2pi0 + br_5pi + br_pi_4pi0) / 4.; // equal shares: not fixed by isospin
-    std::vector<int> const neutral_five{pi, -pi, pi0, pi0, pi0};
-    return {{{omega, pi, -pi}, five, br_omega_pi_pi0}, {{rho, -pi, -pi, pi}, five, without_omega}, {{-rho, pi, pi, -pi}, five, without_omega},
-        {{rho, -pi, pi0, pi0}, neutral_five, without_omega}, {{-rho, pi, pi0, pi0}, neutral_five, without_omega}};
+    std::vector<int> const neutral_five{pi_plus, -pi_plus, pi_0, pi_0, pi_0};
+    return {{{omega, pi_plus, -pi_plus}, five, br_omega_pi_pi0}, {{rho_plus, -pi_plus, -pi_plus, pi_plus}, five, without_omega}, {{-rho_plus, pi_plus, pi_plus, -pi_plus}, five, without_omega},
+        {{rho_plus, -pi_plus, pi_0, pi_0}, neutral_five, without_omega}, {{-rho_plus, pi_plus, pi_0, pi_0}, neutral_five, without_omega}};
 }
 
 std::vector<State> states(MultiHadrons group, double W, Current current) {
     if (current != Current::charged) return neutral_states(group, W, current);
-    int const pi = 211, pi0 = 111, rho = 213, rho0 = 113, omega = 223, eta = 221, K = 321, K0 = 311, K_star = 323, K_star0 = 313;
-    std::vector<int> const four{pi, pi, -pi, pi0}, five{pi, pi, -pi, pi0, pi0};
+    using namespace pdg;
+    std::vector<int> const four{pi_plus, pi_plus, -pi_plus, pi_0}, five{pi_plus, pi_plus, -pi_plus, pi_0, pi_0};
     switch (group) {
         case MultiHadrons::four_pions : {
             // the two charge states with their own spectra
             static double const charged = normalisation(br_omega_pi + br_3pi_pi0, pions), neutral = normalisation(br_pi_3pi0, neutral_pions);
             double with_omega = br_omega_pi / (br_omega_pi + br_3pi_pi0), weight = charged * pions(W);
-            return {{{omega, pi}, four, weight * with_omega}, {{rho0, pi, pi0}, four, weight * (1. - with_omega) / 3.},
-                {{rho, pi, -pi}, four, weight * (1. - with_omega) / 3.}, {{-rho, pi, pi}, four, weight * (1. - with_omega) / 3.},
-                {{rho, pi0, pi0}, {pi, pi0, pi0, pi0}, neutral * neutral_pions(W)}};
+            return {{{omega, pi_plus}, four, weight * with_omega}, {{rho_0, pi_plus, pi_0}, four, weight * (1. - with_omega) / 3.},
+                {{rho_plus, pi_plus, -pi_plus}, four, weight * (1. - with_omega) / 3.}, {{-rho_plus, pi_plus, pi_plus}, four, weight * (1. - with_omega) / 3.},
+                {{rho_plus, pi_0, pi_0}, {pi_plus, pi_0, pi_0, pi_0}, neutral * neutral_pions(W)}};
         }
-        case MultiHadrons::two_kaons : return {{{K, -K0}, {K, -K0}, 1.}};
+        case MultiHadrons::two_kaons : return {{{K_plus, -K_0}, {K_plus, -K_0}, 1.}};
         case MultiHadrons::two_kaons_pion : // K+ K- pi+, K+ K0bar pi0 and K0 K0bar pi+ at a third each
-            return {{{-K_star0, K}, {K, -K, pi}, 1.}, {{K_star, -K0}, {K0, -K0, pi}, 1.}};
-        case MultiHadrons::eta_two_pions : return {{{eta, rho}, {eta, pi, pi0}, 1.}};
+            return {{{-K_star_0, K_plus}, {K_plus, -K_plus, pi_plus}, 1.}, {{K_star_plus, -K_0}, {K_0, -K_0, pi_plus}, 1.}};
+        case MultiHadrons::eta_two_pions : return {{{eta, rho_plus}, {eta, pi_plus, pi_0}, 1.}};
         case MultiHadrons::phi_eta : return {}; // neutral only
-        case MultiHadrons::rest : return {{{omega, pi, pi0}, five, br_omega_pi_pi0}, {{rho, rho0, pi0}, five, br_3pi_2pi0},
-            {{rho0, pi, pi, -pi}, {pi, pi, pi, -pi, -pi}, br_5pi}, {{rho, pi0, pi0, pi0}, {pi, pi0, pi0, pi0, pi0}, br_pi_4pi0}};
+        case MultiHadrons::rest : return {{{omega, pi_plus, pi_0}, five, br_omega_pi_pi0}, {{rho_plus, rho_0, pi_0}, five, br_3pi_2pi0},
+            {{rho_0, pi_plus, pi_plus, -pi_plus}, {pi_plus, pi_plus, pi_plus, -pi_plus, -pi_plus}, br_5pi}, {{rho_plus, pi_0, pi_0, pi_0}, {pi_plus, pi_0, pi_0, pi_0, pi_0}, br_pi_4pi0}};
     }
     return {};
 }
@@ -328,23 +329,18 @@ std::vector<double> multi_hadron_probabilities(double W, double power, Current c
 bool string_state_allowed(std::vector<int> const& hadrons, Current current) {
     int pi = 0, K = 0, eta = 0, eta_prime = 0, other = 0, isovectors = 0, kaons = 0;
     for (int id : hadrons) switch (std::abs(id)) {
-        case 22 : case 11 : case 13 : break; // from the shower
-        case 111 : case 211 : ++pi; break;
-        case 113 : case 213 : pi += 2; break;
-        case 223 : pi += 3; break;
-        case 311 : case 321 : case 130 : case 310 : ++K; break;
-        case 313 : case 323 : ++K; ++pi; break;
-        case 333 : K += 2; break;
-        case 221 : ++eta; break;
-        case 331 : ++eta_prime; break;
+        case pdg::photon : case pdg::electron : case pdg::muon : break; // from the shower
+        case pdg::pi_0 : case pdg::pi_plus : ++pi; ++isovectors; break;
+        case pdg::rho_0 : case pdg::rho_plus : pi += 2; ++isovectors; break;
+        case pdg::omega : pi += 3; break;
+        case pdg::K_0 : case pdg::K_plus : case pdg::K_L : case pdg::K_S : ++K; ++kaons; break;
+        case pdg::K_star_0 : case pdg::K_star_plus : ++K; ++pi; ++kaons; break;
+        case pdg::phi : K += 2; break;
+        case pdg::eta : ++eta; break;
+        case pdg::eta_prime : ++eta_prime; break;
         default : ++other;
     }
     if (other > 0) return true;
-    for (int id : hadrons) {
-        int code = std::abs(id), flavours = code / 10 % 100;
-        if (flavours == 11 || flavours == 21) ++isovectors; // pi, rho
-        if (flavours == 31 || flavours == 32 || flavours == 13) ++kaons;
-    }
     if (current == Current::light && kaons == 0 && isovectors == 0) return false; // eta omega, omega omega: isospin 0
     if (current == Current::strange && kaons == 0 && isovectors == 1) return false; // phi rho0: isospin 1
     if (current != Current::charged) {

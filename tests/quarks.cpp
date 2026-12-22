@@ -81,7 +81,7 @@ std::array<int, 6> quark_numbers(int id) {
         for (int q : {q_1, q_2, q_3}) result[q] += sign;
         return result;
     }
-    if (q_2 == q_3 || code == 130 || code == 310) return result; // K_S and K_L: of K0 and K0bar
+    if (q_2 == q_3 || code == K_L || code == K_S) return result; // K_S and K_L: of K0 and K0bar
     int heavy = std::max(q_2, q_3), light = std::min(q_2, q_3), quark = heavy % 2 == 0 ? 1 : -1; // up-type: quark in the particle
     result[heavy] += sign * quark;
     result[light] -= sign * quark;

@@ -206,7 +206,7 @@ TEST_CASE("K and D semileptonic decays reproduce the measured branching ratios",
 
 TEST_CASE("K_L and K_S decay equally into pi- l+ N and pi+ l- N", "[widths]") {
     struct Kaon { int id; double expected, tol; };
-    for (auto [kaon, expected, tol] : {Kaon{130, 0.4055 / 2., 3e-2}, Kaon{310, 7.04e-4 / 2., 5e-2}}) {
+    for (auto [kaon, expected, tol] : {Kaon{hnl::pdg::K_L, 0.4055 / 2., 3e-2}, Kaon{hnl::pdg::K_S, 7.04e-4 / 2., 5e-2}}) {
         INFO("kaon " << kaon);
         Pythia8::Pythia pythia(hnl::xml_dir(), false);
         hnl::set_pythia_branching_ratios(pythia);
@@ -220,8 +220,8 @@ TEST_CASE("K_L and K_S decay equally into pi- l+ N and pi+ l- N", "[widths]") {
         for (int i = 0; i < particle.sizeChannels(); ++i) {
             auto const& channel = particle.channel(i);
             if (channel.multiplicity() != 3 || channel.product(0) != hnl::pdg::N_e) continue;
-            if (channel.product(1) == -11 && channel.product(2) == -211) br_plus = channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
-            if (channel.product(1) == 11 && channel.product(2) == 211) br_minus = channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
+            if (channel.product(1) == -hnl::pdg::electron && channel.product(2) == -hnl::pdg::pi_plus) br_plus = channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
+            if (channel.product(1) == hnl::pdg::electron && channel.product(2) == hnl::pdg::pi_plus) br_minus = channel.bRatio() * particle.mWidth() / hnl::tau_to_Gamma(tau0);
         }
         CHECK(br_plus > 0.);
         CHECK_THAT(br_plus, WithinRel(br_minus, 1e-12));

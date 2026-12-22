@@ -94,8 +94,8 @@ TEST_CASE("BSZ and BGL A_2 are finite and smooth across the fit zero-recoil poin
         int from, to;
         double m_B, m_V;
     };
-    for (auto fit : {Fit{511, 213, 5.27963, 0.77526}, Fit{521, 223, 5.27963, 0.78266},
-                     Fit{531, 323, 5.36689, 0.89167}, Fit{521, 423, 5.280, 2.010}}) {
+    for (auto fit : {Fit{hnl::pdg::B_0, hnl::pdg::rho_plus, 5.27963, 0.77526}, Fit{hnl::pdg::B_plus, hnl::pdg::omega, 5.27963, 0.78266},
+                     Fit{hnl::pdg::B_s, hnl::pdg::K_star_plus, 5.36689, 0.89167}, Fit{hnl::pdg::B_plus, hnl::pdg::D_star_0, 5.280, 2.010}}) {
         INFO(fit.from << " -> " << fit.to);
         auto t_minus = sqr(fit.m_B - fit.m_V);
         auto a2 = [&](double q2) { return hnl::vector_form_factors(fit.from, fit.to, q2, fit.m_B, fit.m_V)[3]; };
