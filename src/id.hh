@@ -22,7 +22,7 @@ enum : int {
     // light pseudoscalar and vector mesons
     pi_0 = 111, pi_plus = 211, eta = 221, eta_prime = 331,
     K_L = 130, K_S = 310, K_0 = 311, K_plus = 321,
-    rho_0 = 113, rho_plus = 213, omega = 223, phi = 333, K_star_0 = 313, K_star_plus = 323,
+    rho_0 = 113, rho_plus = 213, omega = 223, f_2 = 225, phi = 333, K_star_0 = 313, K_star_plus = 323,
     a_1_0 = 20113, a_1_plus = 20213,
     // charm mesons
     D_plus = 411, D_0 = 421, D_s = 431, D_star_plus = 413, D_star_0 = 423, D_s_star = 433, eta_c = 441, J_psi = 443,

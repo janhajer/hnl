@@ -706,7 +706,7 @@ TEST_CASE("a tau from b-hadron decays without form factors has the polarisation 
         int parent;
         std::multiset<int> production;
     };
-    std::vector<Case> cases{{B_plus, {nu_tau, -tau, 225}}, {-B_0, {nu_tau, -tau, -a_1_plus}}, {B_c, {nu_tau, -tau, 100443}}, {Omega_b, {-nu_tau, tau, charm, 3303}}};
+    std::vector<Case> cases{{B_plus, {nu_tau, -tau, f_2}}, {-B_0, {nu_tau, -tau, -a_1_plus}}, {B_c, {nu_tau, -tau, 100443}}, {Omega_b, {-nu_tau, tau, charm, 3303}}};
     double m_N = 1.;
     for (auto const& [parent, production] : cases) {
         INFO("parent " << parent);

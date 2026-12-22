@@ -553,7 +553,7 @@ VectorStatus NeutrinoDecays::decay_vector(Products& chain, int node, double m_N,
     auto known = [&](Pythia8::DecayChannel const& channel) { return vector_decay(*particle_data, products_of(channel)) != VectorDecay::unknown; };
     bool not_pseudoscalars = chain.mothers[node] == 0 && (is_rho(std::abs(id)) || is_K_star(std::abs(id))); // decay() took those
     // as ParticleDecays: broad hadrons other than rho and f_2 with the mass-dependent widths of HadronWidths
-    bool mass_dependent = !not_pseudoscalars && hadron_widths && entry->varWidth() && hadron_widths->hasData(std::abs(id)) && std::abs(id) != 113 && std::abs(id) != 213 && std::abs(id) != 225;
+    bool mass_dependent = !not_pseudoscalars && hadron_widths && entry->varWidth() && hadron_widths->hasData(std::abs(id)) && std::abs(id) != pdg::rho_0 && std::abs(id) != pdg::rho_plus && std::abs(id) != pdg::f_2;
     std::vector<int> allowed;
     double sum = 0.;
     for (int pos = 0; pos < entry->sizeChannels(); ++pos) {
