@@ -33,7 +33,7 @@ struct MesonDecays : public Pythia8::DecayHandler {
     // the HNLs to the handled particles (the taus read it at each decay). Otherwise Pythia decays the HNLs,
     // isotropically, and the taus decay here unpolarised.
     bool hnl_spin = true;
-    // hadrons of N -> l- u dbar (with hnl_spin): above W = 1.65 GeV the probabilities of K Kbar, K Kbar pi and eta pi pi0 fall as
+    // hadrons of N -> l- u dbar, nu u ubar and nu d dbar (with hnl_spin): above W = 1.65 GeV the probabilities of K Kbar, K Kbar pi and eta pi pi0 fall as
     // W^-multi_hadron_power. A model (MultiHadrons.hh): vary it, e.g. from 2 to 6, for its uncertainty
     double multi_hadron_power = 4.;
     // polarisation four-vector (in the frame of the event) of the HNL or of the tau in line `line`, from its production as

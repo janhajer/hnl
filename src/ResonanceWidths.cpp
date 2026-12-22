@@ -345,7 +345,8 @@ bool NeutrinoResonance::initBSM() {
 //   widths of that current, if positive and if the hadronic system can be heavier than the lightest states the
 //   mesons above do not cover (remainder_threshold() of NeutrinoDecays.hh). The q qbar' pair is colour connected and fragments in Pythia's hadron level: meMode 94
 //   (V-A, products in the order dbar u l-) for the charged current, 93 for the neutral one.
-//   For u dbar up to m_N - m_l = 2 GeV the width is that of the measured multi-hadron states instead (MultiHadrons.hh).
+//   For u dbar, u ubar, d dbar and s sbar up to m_N - m_l = 2 GeV the width is that of the multi-hadron states instead
+//   (MultiHadrons.hh).
 // At m_tau this reproduces tau decays: pi, rho and a_1 give 89% of the non-strange hadronic width, the remainder the rest.
 
 namespace {
@@ -369,12 +370,13 @@ std::vector<int> charged_current_mesons(int up, int down) {
     return result;
 }
 
-// neutral-current mesons of a quark flavour; u ubar and d dbar share the light ones (listed under d)
+// neutral-current mesons of a quark flavour; u ubar and d dbar share the light ones (listed under d). eta and eta' are made by the
+// axial current of s sbar alone: that of u ubar and d dbar, T_3, has no isoscalar part
 std::vector<int> neutral_current_mesons(int quark) {
     using namespace pdg;
     switch (quark) {
-        case down : return {pi_0, eta, eta_prime, rho_0, omega, a_1_0};
-        case strange : return {phi};
+        case down : return {pi_0, rho_0, omega, a_1_0};
+        case strange : return {phi, eta, eta_prime};
         case charm : return {eta_c, J_psi};
         default : return {};
     }
@@ -508,6 +510,12 @@ double NeutrinoResonance::width_invisible(int neutrino, int neutrino_2) {
         * (neutrino == neutrino_2 ? 2. : 1.);
 }
 
+// from the width of the multi-hadron spectral function to the quarks minus the one-meson channels, W the largest hadronic mass
+double join_widths(double W, double spectral, double quarks) {
+    auto share = std::clamp((W - spectral_width_until) / (quark_width_from - spectral_width_until), 0., 1.);
+    return share * quarks + (1. - share) * spectral;
+}
+
 double NeutrinoResonance::remainder_charged(int lepton, int up, int down) {
     auto m_l = particleDataPtr->m0(lepton);
     if (mHat - m_l < remainder_threshold(up, -down)) return 0.;
@@ -515,10 +523,9 @@ double NeutrinoResonance::remainder_charged(int lepton, int up, int down) {
     for (auto meson : charged_current_mesons(up, down)) rest -= width_charged_meson(lepton, meson);
     rest = std::max(rest, 0.);
     if (up != pdg::up || down != pdg::down || mHat - m_l >= quark_width_from) return rest;
-    // u dbar: the spectral function of tau decays, which also gives the hadrons
+    // the spectral function of tau decays, which also gives the hadrons
     auto spectral = sqr(coupSMPtr->GF()) * Pythia8::pow5(mHat) / 64. / Pythia8::pow3(M_PI) * coupling(neutrino_of(lepton)) * CKM2(up, down) * multi_hadron_width(mHat, m_l);
-    auto quarks = std::max(0., (mHat - m_l - spectral_width_until) / (quark_width_from - spectral_width_until));
-    return quarks * rest + (1. - quarks) * spectral;
+    return join_widths(mHat - m_l, spectral, rest);
 }
 
 double NeutrinoResonance::remainder_neutral(int neutrino, int quark) {
@@ -527,7 +534,13 @@ double NeutrinoResonance::remainder_neutral(int neutrino, int quark) {
     auto inclusive = width_neutral_fermions(neutrino, family) + (family == pdg::down ? width_neutral_fermions(neutrino, pdg::up) : 0.);
     auto rest = inclusive;
     for (auto meson : neutral_current_mesons(family)) rest -= width_neutral_meson(neutrino, meson);
-    return rest > 0. ? rest * width_neutral_fermions(neutrino, quark) / inclusive : 0.;
+    rest = std::max(rest, 0.);
+    if (family <= pdg::strange && mHat < quark_width_from) {
+        auto current = family == pdg::strange ? Current::strange : Current::light;
+        auto spectral = sqr(coupSMPtr->GF()) * Pythia8::pow5(mHat) / 64. / Pythia8::pow3(M_PI) * coupling(neutrino) * multi_hadron_width(mHat, 0., current);
+        rest = join_widths(mHat, spectral, rest);
+    }
+    return inclusive > 0. ? rest * width_neutral_fermions(neutrino, quark) / inclusive : 0.; // u ubar and d dbar share it
 }
 
 bool NeutrinoResonance::allowCalc() {

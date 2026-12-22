@@ -3,6 +3,7 @@
 #include <complex>
 #include <functional>
 #include <map>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -11,6 +12,8 @@
 #include "Pythia8/HadronWidths.h"
 #include "Pythia8/ParticleData.h"
 #include "Pythia8/StandardModel.h"
+
+#include "MultiHadrons.hh"
 
 namespace hnl {
 
@@ -92,7 +95,7 @@ NeutrinoChannel neutrino_channel(Pythia8::DecayChannel const& channel);
 // Lightest hadronic mass [GeV] of the states that the one-meson channels of the current of a quark q and an antiquark
 // qbar' (signs do not matter; neutral current for q = q') do not cover; the remainder of the inclusive width over these
 // channels (NeutrinoResonance) is open above it. Light currents: tau spectral functions are saturated by pi, pi pi and
-// 3 pi below about 1 GeV, s sbar by the phi below about 1.5 GeV; currents with a c or b quark: the open-flavour
+// 3 pi below about 1 GeV; s sbar has K Kbar pi, hardly any below 1.2 GeV; currents with a c or b quark: the open-flavour
 // thresholds D pi, D K, D Dbar, B pi, B_c pi, B Bbar.
 double remainder_threshold(int quark, int antiquark);
 
@@ -113,6 +116,9 @@ double quark_pair_threshold(Pythia8::ParticleData& particle_data, int quark, int
 // whether the products are those of l- u dbar (products dbar u l-) or its conjugate, whose hadrons follow tau decays
 // (MultiHadrons.hh)
 bool is_up_down(std::vector<int> const& ids);
+
+// the current of the products l- u dbar, nu u ubar, nu d dbar or nu s sbar whose hadrons follow MultiHadrons.hh, none for others
+std::optional<Current> multi_hadron_current(std::vector<int> const& ids);
 
 // Decay products as Pythia's DecayHandler::chainDecay() takes them, without the decaying particle: ids, masses, momenta
 // and the mother of each, 0 for the decaying particle and k for the k-th product (counted from 1), so that a product can
@@ -156,7 +162,7 @@ std::vector<Pythia8::Vec4> currents(Pythia8::ParticleData& particle_data, Produc
 // MesonDecays fragments them. These channels are the remainders of NeutrinoResonance, the inclusive widths minus the
 // one-meson channels, so their quark pair is a system of at least two hadrons: its mass is generated from
 // quark_pair_threshold() on (Pythia's constituent masses otherwise), with the matrix element above it. The mass of u dbar
-// follows the hadrons of tau decays instead (MultiHadrons.hh).
+// and of light quark pairs of the neutral current follows the hadrons of tau decays and e+ e- instead (MultiHadrons.hh).
 //
 // The three-lepton channels are the four-fermion interactions of the HNL below the W and Z masses. N -> nu_alpha f fbar
 // (f = l_beta, nu_beta) is the Z exchange and, for f = l_alpha, the W exchange, Fierz rearranged (coefficient +1 for

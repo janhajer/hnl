@@ -156,7 +156,7 @@ bool MesonDecays::chainDecay(std::vector<int>& ids, std::vector<int>& mothers, s
 // of the HNL. The pair has at least the mass of two hadrons (NeutrinoDecays::three_body()); there is no other hadron to
 // take the recoil of a lighter system, which the mini-string fragmentation would turn into a single meson. The second
 // Pythia gets the hadron masses and widths of this one, with which that mass is computed.
-// u dbar has the composition of tau decays (MultiHadrons.hh): the group of hadrons is drawn first; the rest above 1.65 GeV comes
+// u dbar, u ubar, d dbar and s sbar have the composition of tau decays and e+ e- (MultiHadrons.hh): the group of hadrons is drawn first; the rest above 1.65 GeV comes
 // from the string, fragmented until it is none of the other groups or of the one-meson channels.
 bool MesonDecays::hadronise(Products& products, double m_N) {
     if (!hadroniser) {
@@ -199,9 +199,10 @@ bool MesonDecays::hadronise(Products& products, double m_N) {
         result.masses.push_back(mass);
         result.momenta.push_back(momentum);
     };
+    auto current = multi_hadron_current(products.ids);
     auto add_group = [&](MultiHadrons group) {
         double W = pair.mCalc();
-        auto hadrons = multi_hadrons(*particle_data, *rndm, group, W, is_up_type(products.ids[quark]) ? 1 : -1);
+        auto hadrons = multi_hadrons(*particle_data, *rndm, group, W, is_up_type(products.ids[quark]) ? 1 : -1, *current);
         for (std::size_t pos = 0; pos < hadrons.ids.size(); ++pos) {
             hadrons.momenta[pos].bst(pair, W);
             add(hadrons.ids[pos], hadrons.masses[pos], hadrons.momenta[pos]);
@@ -209,9 +210,8 @@ bool MesonDecays::hadronise(Products& products, double m_N) {
         products = result;
         return !hadrons.ids.empty();
     };
-    bool up_down = is_up_down(products.ids);
-    if (up_down) {
-        auto probabilities = multi_hadron_probabilities(pair.mCalc(), multi_hadron_power);
+    if (current) {
+        auto probabilities = multi_hadron_probabilities(pair.mCalc(), multi_hadron_power, *current);
         int group = rndm->pick(probabilities);
         if (MultiHadrons(group) != MultiHadrons::rest || pair.mCalc() <= tau_data_limit) return add_group(MultiHadrons(group));
     }
@@ -235,11 +235,11 @@ bool MesonDecays::hadronise(Products& products, double m_N) {
             if (!baryons && particle_data->isBaryon(event[line].id())) return false;
             hadrons.push_back(event[line].id());
         }
-        return string_state_allowed(hadrons);
+        return string_state_allowed(hadrons, *current);
     };
     bool success = false;
-    for (int tries = 0; tries < (up_down ? 2000 : 1) && !success; ++tries) success = fragment() && (!up_down || allowed(tries == 0));
-    if (!success) return up_down && add_group(MultiHadrons::rest);
+    for (int tries = 0; tries < (current ? 2000 : 1) && !success; ++tries) success = fragment() && (!current || allowed(tries == 0));
+    if (!success) return current && add_group(MultiHadrons::rest);
     for (int line = 0; line < event.size(); ++line) if (event[line].isFinal()) add(event[line].id(), event[line].m(), event[line].p());
     products = result;
     return true;

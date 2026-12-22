@@ -81,7 +81,7 @@ std::array<int, 6> quark_numbers(int id) {
         for (int q : {q_1, q_2, q_3}) result[q] += sign;
         return result;
     }
-    if (q_2 == q_3) return result;
+    if (q_2 == q_3 || code == 130 || code == 310) return result; // K_S and K_L: of K0 and K0bar
     int heavy = std::max(q_2, q_3), light = std::min(q_2, q_3), quark = heavy % 2 == 0 ? 1 : -1; // up-type: quark in the particle
     result[heavy] += sign * quark;
     result[light] -= sign * quark;
@@ -163,8 +163,9 @@ std::map<std::multiset<int>, int> quark_decays(Gun& gun, int events, int& all) {
         }
         if (hadrons.size() < 2) continue; // l P, l V, nu P, nu V, leptons
         CHECK_THAT(charge, WithinAbs(0., 1e-9));
-        CHECK((sum - hnl.p()).pAbs() <= 1e-9 * hnl.m());
-        CHECK_THAT(sum.e(), WithinAbs(hnl.e(), 1e-9 * hnl.m()));
+        // strings with massless ends: below 1e-10 in 960000 decays at 5 GeV, but with a tail (2e-9 once)
+        CHECK((sum - hnl.p()).pAbs() <= 1e-7 * hnl.m());
+        CHECK_THAT(sum.e(), WithinAbs(hnl.e(), 1e-7 * hnl.m()));
         int quark = 0, antiquark = 0;
         auto decay = decay_class(lepton, hadrons, quark, antiquark);
         INFO("HNL -> " << text(decay) << "with " << hadrons.size() << " hadrons of mass " << hadronic.mCalc());
@@ -196,7 +197,7 @@ TEST_CASE("the lightest two mesons of a quark pair and the mass from which the q
     CHECK(hnl::remainder_threshold(charm, -charm) == 3.74);
     CHECK(hnl::remainder_threshold(up, -bottom) == 5.42);
     CHECK(hnl::remainder_threshold(up, -down) == 1.);
-    CHECK(hnl::remainder_threshold(strange, -strange) == 1.5);
+    CHECK(hnl::remainder_threshold(strange, -strange) == 1.2);
     CHECK(hnl::quark_pair_threshold(data, charm, -down) == 2.01);
     CHECK(hnl::quark_pair_threshold(data, charm, -strange) == 2.36);
     CHECK(hnl::quark_pair_threshold(data, charm, -charm) == 3.74);
