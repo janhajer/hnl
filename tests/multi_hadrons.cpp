@@ -326,3 +326,34 @@ TEST_CASE("the generated hadrons of nu q qbar have the mass spectrum and the gro
         }
     }
 }
+
+TEST_CASE("the a_1 of N -> l a_1 and nu a_1 decays into three pions; K Kbar pi is a multi-hadron group", "[multi_hadrons]") {
+    // the width of the a_1 channels is that of tau -> 3 pi nu; tau -> K Kbar pi nu is 2.4 % of it (PDG 2025) and is generated
+    // by the group two_kaons_pion
+    for (auto [m_N, a_1] : std::vector<std::pair<double, int>>{{1.77693, hnl::pdg::a_1_plus}, {3., hnl::pdg::a_1_plus}, {3., hnl::pdg::a_1_0}}) {
+        Pythia8::Pythia pythia(hnl::xml_dir(), false);
+        hnl::set_pythia_quiet(pythia);
+        for (auto line : {"Print:quiet = on", "ProcessLevel:all = off", "ResonanceWidths:minWidth = 1E-30", "Random:setSeed = on", "Random:seed = 7"}) pythia.readString(line);
+        pythia.addResonancePtr(std::make_shared<hnl::NeutrinoResonance>(pythia, hnl::neutrino_coupling(1e-6), m_N, hnl::pdg::N_e, true));
+        pythia.setDecayPtr(std::make_shared<hnl::MesonDecays>(pythia, std::vector<int>{}));
+        REQUIRE(pythia.init());
+        for (auto& [code, particle] : pythia.particleData) if (!hnl::is_heavy_neutral_lepton(std::abs(code)) && std::abs(code) != a_1) particle->setMayDecay(false);
+        hnl::for_each(*pythia.particleData.particleDataEntryPtr(hnl::pdg::N_e), [&](Pythia8::DecayChannel& channel) {
+            channel.onMode(channel.multiplicity() == 2 && std::abs(channel.product(1)) == a_1 ? 1 : 0);
+        });
+        int decays = 0, kaons = 0;
+        for (int event = 0; event < 4000; ++event) {
+            pythia.event.reset();
+            pythia.event.append(hnl::pdg::N_e, 1, 0, 0, 0., 0., 0., m_N, m_N);
+            REQUIRE(pythia.next());
+            for (int line = 0; line < pythia.event.size(); ++line) if (pythia.event[line].idAbs() == a_1) {
+                ++decays;
+                auto products = pythia.event[line].daughterList();
+                if (std::any_of(products.begin(), products.end(), [&](int product) { return hnl::is_K(pythia.event[product].idAbs()) || hnl::is_K_star(pythia.event[product].idAbs()); })) ++kaons;
+            }
+        }
+        INFO("m_N = " << m_N << ", a_1 " << a_1 << ": " << kaons << " of " << decays << " decays with kaons");
+        REQUIRE(decays > 3000);
+        CHECK(kaons == 0);
+    }
+}

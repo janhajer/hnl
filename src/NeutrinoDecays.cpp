@@ -554,11 +554,16 @@ VectorStatus NeutrinoDecays::decay_vector(Products& chain, int node, double m_N,
     bool not_pseudoscalars = chain.mothers[node] == 0 && (is_rho(std::abs(id)) || is_K_star(std::abs(id))); // decay() took those
     // as ParticleDecays: broad hadrons other than rho and f_2 with the mass-dependent widths of HadronWidths
     bool mass_dependent = !not_pseudoscalars && hadron_widths && entry->varWidth() && hadron_widths->hasData(std::abs(id)) && std::abs(id) != pdg::rho_0 && std::abs(id) != pdg::rho_plus && std::abs(id) != pdg::f_2;
+    // the a_1 of N -> l a_1 and nu a_1 is the 3 pi of tau decays, to which its width is normalised. Pythia gives the a_1 29 %
+    // K* Kbar (about 40 % with the mass-dependent widths), tau decays about 2 %; K Kbar pi is a group of MultiHadrons.hh
+    bool pions_only = chain.mothers[node] == 0 && (std::abs(id) == pdg::a_1_plus || std::abs(id) == pdg::a_1_0);
+    auto kaons = [](std::vector<int> const& ids) { return std::any_of(ids.begin(), ids.end(), [](int each) { return is_K(std::abs(each)) || is_K_star(std::abs(each)); }); };
     std::vector<int> allowed;
     double sum = 0.;
     for (int pos = 0; pos < entry->sizeChannels(); ++pos) {
         auto const& channel = entry->channel(pos);
         if (channel.currentBR() <= 0. || (not_pseudoscalars && vector_decay(*particle_data, products_of(channel)) == VectorDecay::two_pseudoscalars)) continue;
+        if (pions_only && kaons(products_of(channel))) continue;
         allowed.push_back(pos);
         sum += channel.currentBR();
     }
@@ -571,6 +576,7 @@ VectorStatus NeutrinoDecays::decay_vector(Products& chain, int node, double m_N,
                 int a, b;
                 double m_a, m_b;
                 if (!hadron_widths->pickDecay(id, m, a, b, m_a, m_b)) return false;
+                if (pions_only && kaons({a, b})) continue;
                 if (fixed && std::multiset<int>{a, b} != std::multiset<int>(ids.begin(), ids.end())) continue;
                 ids = {a, b};
                 masses = {m_a, m_b};
