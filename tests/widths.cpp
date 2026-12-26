@@ -337,7 +337,7 @@ TEST_CASE("V - A in baryon decays: the lepton is harder than a light HNL in Lamb
     pythia.readString("ProcessLevel:all = off");
     pythia.readString("Print:quiet = on");
     pythia.init();
-    // (Lambda_c(2595), Lambda_c(2625): <E_l> 1.364, 1.303 GeV, <E_N> 1.175, 1.171 GeV from explicit spinors, lcstar.py; 2000
+    // (Lambda_c(2595), Lambda_c(2625): <E_l> 1.364, 1.303 GeV, <E_N> 1.175, 1.171 GeV from explicit spinors; 2000
     // decays resolve the difference to about 0.013 GeV)
     for (auto [from, to] : {std::pair{Lambda_b, Lambda_c}, std::pair{Lambda_c, Lambda}, std::pair{Lambda_b, Lambda_c_2595}, std::pair{Lambda_b, Lambda_c_2625}}) {
         hnl::MesonDecays decays(pythia, {from});
@@ -463,7 +463,7 @@ TEST_CASE("B -> D_1 l nu: the matrix element reproduces dGamma / dw dcos(theta) 
 namespace {
 
 // Sum over all spins of |A|^2 of the SM helicity amplitudes of Lambda_b -> Lambda_c* l nu, app. A of arXiv:2105.09330 (their
-// eq. (A3): d^2 Gamma / dw dcos = G_F^2 m^5 r^3 / (32 pi^3) sqrt(w^2 - 1) (q^2 - r_l^2)^2 / q^2 sum |A|^2, q^2 and r_l in
+// eq. (A5): d^2 Gamma / dw dcos = G_F^2 m^5 r^3 / (32 pi^3) sqrt(w^2 - 1) (q^2 - r_l^2)^2 / q^2 sum |A|^2, q^2 and r_l in
 // units of m_Lambda_b), theta the angle of the lepton to the W in the l nu frame: s_b = - as printed (alpha = beta = 0),
 // s_b = + by their conjugation relation (theta -> pi - theta, sqrt(w^2 - 1) -> -sqrt(w^2 - 1))
 double helicity_sum(bool half, std::array<double, 8> const& f, double r, double r_l, double w, double c) {
@@ -525,8 +525,8 @@ TEST_CASE("Lambda_b -> Lambda_c* l nu: the O(alpha_s) matching at zero recoil, f
                               - 8. / 3. - (1. + z) / (1. - z) * L, - 2. * (3. - 2. * z - sqr(z) + (5. - z) * z * L) / (3. * cube(1. - z)), 2. * z * (1. + 2. * z - 3. * sqr(z) + (5. * z - 1.) * L) / (3. * cube(1. - z))};
     for (int i = 0; i < 8; ++i) CHECK_THAT(C[i], WithinAbs(one[i], 1e-6));
     // f = Gamma(Lambda_c* mu nu) / Gamma(Lambda_c mu nu) = 0.130(3), 0.259(4) (their sec. IV A; here with the lattice Lambda_c
-    // rate) and R(tau / mu) = 0.15(1), 0.11(1) (their eq. (24)): the parameters fitted to their quark-model points give f =
-    // 0.136, 0.270 and R = 0.158, 0.107 (their printed eq. (20) values: f = 0.153, 0.297, R = 0.168, 0.108)
+    // rate) and R(tau / mu) = 0.15(1), 0.11(1) (their eq. (35)): the parameters fitted to their quark-model points give f =
+    // 0.136, 0.270 and R = 0.158, 0.107 (their printed eq. (31) values: f = 0.153, 0.297, R = 0.168, 0.108)
     double m = 5.6194, m_2595 = 2.59225, m_2625 = 2.6281, m_mu = 0.105658, m_tau = 1.77686;
     double mu_2595 = hnl::lambda_c_star_width(Lambda_c_2595, m, m_2595, m_mu, 0.), mu_2625 = hnl::lambda_c_star_width(Lambda_c_2625, m, m_2625, m_mu, 0.);
     double lambda_c = hnl::lambda_b_width(m, 2.28646, m_mu, 0.);

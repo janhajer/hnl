@@ -240,8 +240,8 @@ double baryon_width(MatrixElement const& matrix_element, double m_b, double m_c,
 
 }
 
-// --- Lambda_b -> Lambda_c(2595) (1/2-) and Lambda_c(2625) (3/2-): HQET to O(alpha_s, Lambda/m_c,b), eqs. (16), (17) of
-//     Papucci, Robinson, arXiv:2105.09330, with the inputs of its table I and the Isgur-Wise parameters refitted to the
+// --- Lambda_b -> Lambda_c(2595) (1/2-) and Lambda_c(2625) (3/2-): HQET to O(alpha_s, Lambda/m_c,b), eqs. (27), (28) of
+//     Papucci, Robinson, arXiv:2105.09330 (v2), with the inputs of its table I and the Isgur-Wise parameters refitted to the
 //     quark-model points of its fig. 1 (BaryonDecays.hh)
 
 namespace {
@@ -266,7 +266,7 @@ double const m_c_pole = m_b_pole - 3.40; // m_b - m_c = 3.40 GeV
 double const eps_b = 1. / (2. * m_b_pole), eps_c = 1. / (2. * m_c_pole);
 double const Lambda_bar = .81, Lambda_bar_prime = 1.10; // GeV, of the Lambda_Q and of the Lambda_Q* doublet
 // sigma(1), sigma', sigma_1-hat [GeV], phi_c-hat [GeV], phi_b-hat: fit to the twelve quark-model points of fig. 1 of
-// 2105.09330 (dGamma/dw for l and tau, 20 % errors as there); the printed eq. (20) values (1.0, -1.8, 0.9, 0.2) give 10-16 %
+// 2105.09330 (dGamma/dw for l and tau, 20 % errors as there); the printed eq. (31) values (1.0, -1.8, 0.9, 0.2) give 10-16 %
 // more rate than the paper's own figure and f(Lambda_c*)
 double const sigma_1 = .921, sigma_slope = -1.710, sigma_1_hat = .662, phi_c_hat = .351, phi_b_hat = 0.;
 
@@ -298,7 +298,7 @@ std::array<double, 8> lambda_c_star_form_factors(int id_to, double w) {
     double C_V1 = C[2], C_V2 = C[3], C_V3 = C[4], C_A1 = C[5], C_A2 = C[6], C_A3 = C[7];
     double a = alpha_s_hat, s = sigma_1_hat, L = Lambda_bar, Lp = Lambda_bar_prime, pc = phi_c_hat, pb = phi_b_hat;
     double sigma = sigma_1 * (1. + sigma_slope * (w - 1.));
-    if (std::abs(id_to) == pdg::Lambda_c_2595) { // sqrt(3) d_X / sigma, eq. (16)
+    if (std::abs(id_to) == pdg::Lambda_c_2595) { // sqrt(3) d_X / sigma, eq. (27)
         double d_V1 = w - 1. + C_V1 * (w - 1.) * a + eps_b * (w * L - Lp) + eps_c * (3. * (Lp * w - L) - 2. * (sqr(w) - 1.) * s - 2. * (w - 1.) * pc);
         double d_V2 = - 2. - (2. * C_V1 + C_V2 * (w + 1.)) * a + 4. * eps_c * pc - 2. * eps_b * (L + Lp - (w + 1.) * s + pb);
         double d_V3 = - C_V3 * (w + 1.) * a + 2. * eps_b * (L + Lp - (w + 1.) * s - pb);
@@ -312,7 +312,7 @@ std::array<double, 8> lambda_c_star_form_factors(int id_to, double w) {
         warn("lambda_c_star_form_factors: no Lambda_c* with id", id_to);
         return {};
     }
-    // l_X / sigma, eq. (17)
+    // l_X / sigma, eq. (28)
     double l_V1 = 1. + C_V1 * a + eps_c * ((w + 1.) * s + pc) + eps_b * (L + Lp - (w + 1.) * s + pb);
     double l_V2 = C_V2 * a - 2. * eps_c * s;
     double l_V3 = C_V3 * a - 2. * eps_b * (Lp - w * s + pb);
@@ -326,7 +326,7 @@ std::array<double, 8> lambda_c_star_form_factors(int id_to, double w) {
 
 namespace {
 
-// The currents of eqs. (3) and (6) of 2105.09330 with v = p / m_b, v' = p_c / m_c:
+// The currents of eqs. (6) and (9) of 2105.09330 with v = p / m_b, v' = p_c / m_c:
 // 1/2-: <Lambda_c*|cbar gamma^mu (1 - gamma_5) b|Lambda_b> = ubar_c [(d_V1 gamma^mu + d_V2 v^mu + d_V3 v'^mu) gamma_5
 //       - (d_A1 gamma^mu + d_A2 v^mu + d_A3 v'^mu)] u_b, spin sum of the Lambda_c* (p_c + m_c);
 // 3/2-: ubar_alpha Gamma^{alpha mu} u_b with Gamma = v^alpha (l_V1 gamma^mu + l_V2 v^mu + l_V3 v'^mu) + l_V4 g^{alpha mu}

@@ -31,11 +31,11 @@ double lambda_b_proton_width(double m_b, double m_u, double m_l, double m_N);
 double lambda_c_width(double m_c, double m_s, double m_l, double m_N);
 
 // Lambda_b -> Lambda_c(2595) (J^P = 1/2-) and Lambda_c(2625) (3/2-) l N in heavy-quark effective theory to O(alpha_s,
-// Lambda/m_c,b) of Papucci, Robinson, arXiv:2105.09330 (eqs. (16), (17); at alpha_s = 0 the currents of Leibovich, Stewart),
+// Lambda/m_c,b) of Papucci, Robinson, arXiv:2105.09330 (eqs. (27), (28) of v2; at alpha_s = 0 the currents of Leibovich, Stewart),
 // with their inputs (table I). The Isgur-Wise parameters are fitted here, as there, to the twelve points of the quark model of
 // Pervin, Roberts, Capstick in their fig. 1 (dGamma/dw for l and tau, 20 % errors): sigma(1) = 0.921(44), sigma' = -1.71(16),
 // sigma_1-hat = 0.66(40) GeV, phi_c-hat = 0.35(23) GeV, chi^2 = 0.31, which gives their f(Lambda_c*) = Gamma / Gamma(Lambda_c
-// mu nu) and R(Lambda_c*) to 5 %. Their printed eq. (20) values (1.0, -1.8, 0.9, 0.2) give 10-16 % more rate than their own
+// mu nu) and R(Lambda_c*) to 5 %. Their printed eq. (31) values (1.0, -1.8, 0.9, 0.2) give 10-16 % more rate than their own
 // figure and f (chi^2 = 6.3; with sigma(1) = 0.99, as they quote for this fit, 2.9). The normalisation is that of a quark model:
 // about +-30 % (the measured branching ratios, +-45 %). The lattice QCD form factors of Meinel, Rendon (arXiv:2103.08775,
 // 2107.13140) cover only w < 1.05.
